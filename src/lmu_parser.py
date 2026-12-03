@@ -30,6 +30,6 @@ def extraer_creador_fallback(filename):
     if filename.startswith("CDA"): return "CDA"
     if filename.startswith("Bober"): return "Bober"
     if filename.startswith("GO"): return "GO"
-    if filename.startswith("HYMO2"): return "HYMO2"
+    if filename.startswith("HYMO2"): return "HYMO"
     if filename.startswith("HYMO"): return "HYMO"
     return "Otros"
