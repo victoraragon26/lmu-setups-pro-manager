@@ -5,18 +5,18 @@ class LMURaceEngineer:
     def __init__(self):
         # --- DICCIONARIO DE RESPUESTAS (INGENIERO DE PISTA) ---
         self.ia_respuestas = {
-            "neumaticos_cada_parada": "🟢 Neumáticos: Cambio de 4 ruedas en cada parada.",
-            "neumaticos_cada_n": "🔄 Neumáticos: Cambio programado cada {n} paradas (reutilizando gomas en los stints intermedios).",
-            "neumaticos_optima": "🧠 Estrategia Óptima: Se han asignado {cambios} cambios de ruedas (quedan {sobrantes} neumáticos libres) según un desgaste de {desgaste:.2f}%/vuelta.",
-            "neumaticos_sin_cambio": "🛞 Sin Cambio de Gomas: Se prioriza ahorrar tiempo en boxes manteniendo los mismos neumáticos.",
-            "warmers_on": "🔥 Calentadores activos: Saldrás de boxes con temperatura óptima para empujar desde la primera curva.",
-            "warmers_off": "❄️ Sin calentadores: Precaución en la vuelta de salida tras cambiar gomas (cuenta con ~2-3s de pérdida inicial).",
-            "pilotos_solo": "👤 Carrera en Solitario: 1 piloto asignado a todos los stints.",
-            "pilotos_relevos": "👥 Relevos de Piloto: {pilotos} pilotos para {stints} stints (~{stints_por_piloto} stints por piloto, asignados en orden cíclico).",
-            "modo_safe": "🛡️ Margen de Seguridad (Safe Lap): Se aplica un +{margen_pct:.1f}% sobre el consumo base.",
-            "modo_push": "🔥 Ritmo de Ataque (Push): Cálculo basado en consumo nominal limpio.",
-            "ahorro_critico": "💡 ¡OPORTUNIDAD DE AHORRO! Si reduces {ahorro_gas} L y {ahorro_ev}% por vuelta (Lift & Coast), podrías ahorrarte 1 parada en boxes.",
-            "empujar": "⏱️ Ritmo Estable: El margen para eliminar una parada exige demasiado ahorro; mantén el ritmo objetivo."
+            "neumaticos_cada_parada": "Neumáticos: Cambio de 4 ruedas en cada parada.",
+            "neumaticos_cada_n": "Neumáticos: Cambio programado cada {n} paradas (reutilizando gomas en los stints intermedios).",
+            "neumaticos_optima": "Estrategia Óptima: {cambios} cambios de ruedas asignados ({sobrantes} neumáticos libres) con desgaste de {desgaste:.2f}%/vuelta.",
+            "neumaticos_sin_cambio": "Sin Cambio de Gomas: Se prioriza ahorrar tiempo en boxes manteniendo los mismos neumáticos.",
+            "warmers_on": "Calentadores activos: Saldrás de boxes con temperatura óptima para empujar desde la primera curva.",
+            "warmers_off": "Sin calentadores: Precaución en la vuelta de salida tras cambiar gomas (~2-3s de pérdida inicial).",
+            "pilotos_solo": "Carrera en Solitario: 1 piloto asignado a todos los stints.",
+            "pilotos_relevos": "Relevos de Piloto: {pilotos} pilotos para {stints} stints (~{stints_por_piloto} stints/piloto en orden cíclico).",
+            "modo_safe": "Safe Lap (+1 vuelta): Se añade 1 vuelta extra al total por si el líder cruza meta antes de 0:00.",
+            "modo_push": "Sin Safe Lap: Cálculo ajustado a las vueltas exactas estimadas.",
+            "ahorro_critico": "Oportunidad de ahorro: Si reduces {ahorro_gas} L y {ahorro_ev}% por vuelta (Lift & Coast), puedes ahorrarte 1 parada.",
+            "empujar": "Ritmo Estable: Eliminar una parada exige demasiado ahorro; mantén el ritmo objetivo."
         }
 
     def calcular_estrategia_avanzada(
@@ -33,16 +33,15 @@ class LMURaceEngineer:
         neumaticos_disponibles=14,
         desgaste_vuelta=1.0,
         usar_calentadores=False,
-        pit_base_seg=45.0,
-        cambio_gomas_seg=25.0,
+        pit_base_seg=35.0,
+        cambio_gomas_seg=12.0,
         etiqueta_contexto="LMGT3"
     ):
         if duracion_min <= 0 or tiempo_vuelta_seg <= 0 or (ev_vuelta <= 0 and gas_vuelta <= 0) or cap_tanque <= 0 or max_ev_pct <= 0:
             return {"error": "Revisa los datos: duración, tiempo de vuelta, capacidades y consumos deben ser mayores que 0."}
 
-        margen_factor = 1.03 if modo_seguro else 1.0
-        gas_efectivo = gas_vuelta * margen_factor if gas_vuelta > 0 else 0.0
-        ev_efectivo = ev_vuelta * margen_factor if ev_vuelta > 0 else 0.0
+        gas_efectivo = gas_vuelta if gas_vuelta > 0 else 0.0
+        ev_efectivo = ev_vuelta if ev_vuelta > 0 else 0.0
 
         vueltas_max_ev = math.floor(max_ev_pct / ev_efectivo) if ev_efectivo > 0 else 9999
         vueltas_max_gas = math.floor(cap_tanque / gas_efectivo) if gas_efectivo > 0 else 9999
@@ -50,6 +49,8 @@ class LMURaceEngineer:
 
         duracion_seg = duracion_min * 60.0
         vueltas_totales = max(1, math.ceil(duracion_seg / tiempo_vuelta_seg))
+        if modo_seguro:
+            vueltas_totales += 1
 
         stints_necesarios = max(1, math.ceil(vueltas_totales / vueltas_max_stint))
         paradas = stints_necesarios - 1
@@ -113,16 +114,12 @@ class LMURaceEngineer:
                 "vida_fin_stint": round(vida_rueda, 1),
                 "pit_seg": round(pit_duracion, 1),
                 "piloto": f"Piloto {piloto_idx}",
-                "modo": "SAFE" if modo_seguro else "PUSH"
+                "modo": "SAFE +1" if modo_seguro else "EXACT"
             })
 
         # --- MOTOR DE DECISIONES (SELECCIÓN DE RESPUESTAS) ---
         consejos_ia = []
-
-        if modo_seguro:
-            consejos_ia.append(self.ia_respuestas["modo_safe"].format(margen_pct=(margen_factor - 1.0) * 100.0))
-        else:
-            consejos_ia.append(self.ia_respuestas["modo_push"])
+        consejos_ia.append(self.ia_respuestas["modo_safe"] if modo_seguro else self.ia_respuestas["modo_push"])
 
         if estrategia_ruedas == "sin_cambio":
             consejos_ia.append(self.ia_respuestas["neumaticos_sin_cambio"])

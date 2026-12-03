@@ -7,7 +7,6 @@ import threading
 import datetime
 import urllib.request
 import webbrowser
-import tkinter as tk
 import customtkinter as ctk
 from tkinter import filedialog
 from PIL import Image
@@ -25,6 +24,9 @@ from lmu_tracks import obtener_carpeta_circuito
 from lmu_parser import extraer_version_archivo, extraer_creador_fallback
 from lmu_analyzer import LMUSetupAnalyzer
 from lmu_strategy import LMURaceEngineer
+from ui_widgets import ModernDialog
+from ui_strategy import StrategyTab
+from ui_comparator import SetupComparatorView
 
 # --- 1. CONFIGURACIÓN ---
 from credentials import API_ID, API_HASH, BOT_USERNAME
@@ -32,9 +34,9 @@ from credentials import API_ID, API_HASH, BOT_USERNAME
 CARPETA_APP = os.path.join(os.getenv("APPDATA"), "LMU Setups Pro Manager")
 os.makedirs(CARPETA_APP, exist_ok=True)
 CONFIG_FILE = os.path.join(CARPETA_APP, "config.json")
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
 
-GITHUB_VERSION_URL = "https://raw.githubusercontent.com/victoraragon26/lmu-setups-pro-manager/main/version.json"
+GITHUB_VERSION_URL = "https://raw.githubusercontent.com/victoraragon26/lmu-setups-pro-manager/main/config/version.json"
 GITHUB_RELEASES_URL = "https://github.com/victoraragon26/lmu-setups-pro-manager/releases"
 
 ctk.set_appearance_mode("Dark")
@@ -47,198 +49,6 @@ def resource_path(relative_path):
     except Exception:
         base_path = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     return os.path.join(base_path, relative_path)
-
-
-class ToolTip:
-    def __init__(self, widget, text):
-        self.widget = widget
-        self.text = text
-        self.tw = None
-        self.widget.bind("<Enter>", self.enter)
-        self.widget.bind("<Leave>", self.leave)
-
-    def enter(self, event=None):
-        x = self.widget.winfo_rootx() + 35
-        y = self.widget.winfo_rooty() + 20
-        self.tw = tk.Toplevel(self.widget)
-        self.tw.wm_overrideredirect(True)
-        self.tw.wm_geometry(f"+{x}+{y}")
-        label = tk.Label(
-            self.tw,
-            text=self.text,
-            justify="left",
-            background="#1a1a1a",
-            foreground="#4fc3f7",
-            relief="solid",
-            borderwidth=1,
-            font=("Arial", 12, "bold"),
-            padx=10,
-            pady=5
-        )
-        label.pack()
-
-    def leave(self, event=None):
-        if self.tw:
-            self.tw.destroy()
-            self.tw = None
-
-
-class ModernDialog(ctk.CTkToplevel):
-    def __init__(self, parent, title, message, is_warning=False):
-        super().__init__(parent)
-        self.title("Aviso del Sistema")
-        self.geometry("480x260")
-        self.resizable(False, False)
-        self.attributes("-topmost", True)
-        self.result = False
-        if parent:
-            parent.update_idletasks()
-            x = parent.winfo_x() + (parent.winfo_width() - 480) // 2
-            y = parent.winfo_y() + (parent.winfo_height() - 260) // 2
-            self.geometry(f"+{x}+{y}")
-        color = "#d9534f" if is_warning else "#3498db"
-        hover = "#c9302c" if is_warning else "#2980b9"
-        self.frame_top = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_top.pack(pady=(20, 10), fill="x", padx=20)
-        self.lbl_title = ctk.CTkLabel(self.frame_top, text=title, font=("Arial", 18, "bold"), text_color=color)
-        self.lbl_title.pack()
-        mensaje_corto = message.split("\n\n")[0] if "no encontrada" in title.lower() else message
-        self.lbl_msg = ctk.CTkLabel(self, text=mensaje_corto, font=("Arial", 14), wraplength=420, justify="center")
-        self.lbl_msg.pack(pady=10, padx=20, expand=True)
-        self.frame_btns = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_btns.pack(pady=(10, 20))
-        if "no encontrada" in title.lower() or "información" in title.lower():
-            self.btn_ok = ctk.CTkButton(
-                self.frame_btns,
-                text="Entendido",
-                command=self.on_yes,
-                width=120,
-                height=35,
-                fg_color=color,
-                hover_color=hover,
-                font=("Arial", 13, "bold")
-            )
-            self.btn_ok.pack(side="top", pady=10)
-        else:
-            self.btn_yes = ctk.CTkButton(
-                self.frame_btns,
-                text="Sí",
-                command=self.on_yes,
-                width=120,
-                height=35,
-                fg_color=color,
-                hover_color=hover,
-                font=("Arial", 13, "bold")
-            )
-            self.btn_yes.pack(side="left", padx=15)
-            self.btn_no = ctk.CTkButton(
-                self.frame_btns,
-                text="No",
-                command=self.on_no,
-                width=120,
-                height=35,
-                fg_color="#4a4a4a",
-                hover_color="#333333",
-                font=("Arial", 13, "bold")
-            )
-            self.btn_no.pack(side="right", padx=15)
-        self.protocol("WM_DELETE_WINDOW", self.on_close)
-
-    def on_yes(self):
-        self.result = True
-        self.destroy()
-
-    def on_no(self):
-        self.result = False
-        self.destroy()
-
-    def on_close(self):
-        self.result = False
-        self.destroy()
-
-    def get_input(self):
-        self.grab_set()
-        self.wait_window()
-        return self.result
-
-
-class CTkSpinbox(ctk.CTkFrame):
-    def __init__(self, master, width=100, height=28, step_size=1, min_val=0, max_val=9999, default=0, decimals=0, **kwargs):
-        super().__init__(master, width=width, height=height, fg_color="transparent", **kwargs)
-        self.step_size = step_size
-        self.min_val = min_val
-        self.max_val = max_val
-        self.decimals = decimals
-
-        self.grid_columnconfigure(0, weight=1)
-        self.grid_columnconfigure(1, weight=0)
-
-        entry_width = max(36, width - 24)
-        self.entry = ctk.CTkEntry(self, width=entry_width, height=height)
-        self.entry.grid(row=0, column=0, rowspan=2, padx=(0, 2), sticky="nsew")
-
-        btn_h = max(12, (height // 2) - 1)
-        self.btn_up = ctk.CTkButton(
-            self, text="▲", width=20, height=btn_h, font=("Arial", 8, "bold"),
-            fg_color="#3a3a3a", hover_color="#505050", corner_radius=3, command=self.sumar
-        )
-        self.btn_up.grid(row=0, column=1, pady=(0, 1))
-
-        self.btn_down = ctk.CTkButton(
-            self, text="▼", width=20, height=btn_h, font=("Arial", 8, "bold"),
-            fg_color="#3a3a3a", hover_color="#505050", corner_radius=3, command=self.restar
-        )
-        self.btn_down.grid(row=1, column=1, pady=(1, 0))
-
-        self.entry.bind("<MouseWheel>", self._on_mousewheel)
-        self.set(default)
-
-    def _on_mousewheel(self, event):
-        if str(self.entry.cget("state")) == "disabled":
-            return
-        if event.delta > 0:
-            self.sumar()
-        else:
-            self.restar()
-
-    def _leer_num(self):
-        try:
-            txt = self.entry.get().strip().replace(",", ".")
-            return float(txt) if txt else 0.0
-        except ValueError:
-            return float(self.min_val)
-
-    def sumar(self):
-        val = min(self.max_val, self._leer_num() + self.step_size)
-        self.set(val)
-
-    def restar(self):
-        val = max(self.min_val, self._leer_num() - self.step_size)
-        self.set(val)
-
-    def set(self, value):
-        estado_previo = self.entry.cget("state")
-        if estado_previo == "disabled":
-            self.entry.configure(state="normal")
-        self.entry.delete(0, "end")
-        if self.decimals > 0:
-            self.entry.insert(0, f"{float(value):.{self.decimals}f}")
-        else:
-            self.entry.insert(0, str(int(round(value))))
-        if estado_previo == "disabled":
-            self.entry.configure(state="disabled")
-
-    def get(self):
-        return self.entry.get()
-
-    def configure(self, **kwargs):
-        if "state" in kwargs:
-            st = kwargs.pop("state")
-            self.entry.configure(state=st)
-            self.btn_up.configure(state=st)
-            self.btn_down.configure(state=st)
-        if kwargs:
-            super().configure(**kwargs)
 
 
 class LMUApp(ctk.CTk):
@@ -382,8 +192,13 @@ class LMUApp(ctk.CTk):
         self.frame_lista_setups = ctk.CTkScrollableFrame(self.tab_gestor, fg_color="#2b2b2b", corner_radius=10)
         self.frame_lista_setups.pack(fill="both", expand=True, pady=5, padx=5)
 
-        # 3. PESTAÑA ESTRATEGIA Y STINTS
-        self.construir_pestaña_estrategia()
+        # 3. PESTAÑA ESTRATEGIA Y STINTS (Módulo externo)
+        self.strategy_tab = StrategyTab(
+            self.tab_estrategia,
+            engineer=self.engineer,
+            pit_times=self.analyzer.config_manager.pit_times
+        )
+        self.strategy_tab.pack(fill="both", expand=True)
 
         self.textbox_log = ctk.CTkTextbox(self, height=80, state="disabled", fg_color="#1a1a1a")
         self.textbox_log.pack(pady=(0, 10), padx=20, fill="x")
@@ -392,400 +207,6 @@ class LMUApp(ctk.CTk):
         self.client.add_event_handler(self.handler_mensajes, events.MessageEdited(chats=BOT_USERNAME))
         self.cargar_ruta_guardada()
         self.after(2000, self.verificar_actualizaciones)
-
-    # --- MÉTODOS DE LA UI DE ESTRATEGIA ---
-    def construir_pestaña_estrategia(self):
-        form_frame = ctk.CTkFrame(self.tab_estrategia, fg_color="#1e1e1e", corner_radius=8)
-        form_frame.pack(pady=8, padx=10, fill="x")
-
-        # Fila 0: Clase (con/sin Energía Virtual) y Modo de vuelta segura
-        ctk.CTkLabel(form_frame, text="Clase:", font=("Arial", 12, "bold")).grid(row=0, column=0, padx=8, pady=6, sticky="e")
-        self.combo_clase_est = ctk.CTkOptionMenu(
-            form_frame,
-            values=["Hypercar / LMGT3", "LMP2 / LMP3 / GTE"],
-            command=self.actualizar_ui_clase,
-            width=165
-        )
-        self.combo_clase_est.set("Hypercar / LMGT3")
-        self.combo_clase_est.grid(row=0, column=1, padx=8, pady=6, sticky="w")
-
-        ctk.CTkLabel(form_frame, text="Cálculo ritmo:", font=("Arial", 12, "bold")).grid(row=0, column=2, padx=8, pady=6, sticky="e")
-        self.combo_modo_lap = ctk.CTkOptionMenu(
-            form_frame,
-            values=["Safe Lap (+3%)", "Ignore Safe Lap"],
-            width=160
-        )
-        self.combo_modo_lap.set("Safe Lap (+3%)")
-        self.combo_modo_lap.grid(row=0, column=3, padx=8, pady=6, sticky="w")
-
-        # Fila 1: Duración Carrera (Horas y Minutos) y Tiempo Vuelta (Min, Seg, Ms)
-        ctk.CTkLabel(form_frame, text="Duración Carrera:", font=("Arial", 12, "bold")).grid(row=1, column=0, padx=8, pady=6, sticky="e")
-        dur_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        dur_frame.grid(row=1, column=1, padx=8, pady=6, sticky="w")
-        self.inp_dur_hrs = CTkSpinbox(dur_frame, width=72, step_size=1, min_val=0, max_val=24, default=1)
-        self.inp_dur_hrs.pack(side="left", padx=(0, 4))
-        ctk.CTkLabel(dur_frame, text="h", text_color="gray").pack(side="left", padx=(0, 8))
-        self.inp_dur_mins = CTkSpinbox(dur_frame, width=72, step_size=5, min_val=0, max_val=59, default=0)
-        self.inp_dur_mins.pack(side="left", padx=(0, 4))
-        ctk.CTkLabel(dur_frame, text="m", text_color="gray").pack(side="left")
-
-        ctk.CTkLabel(form_frame, text="Tiempo Vuelta:", font=("Arial", 12, "bold")).grid(row=1, column=2, padx=8, pady=6, sticky="e")
-        lap_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        lap_frame.grid(row=1, column=3, padx=8, pady=6, sticky="w")
-        self.inp_lap_min = CTkSpinbox(lap_frame, width=64, step_size=1, min_val=0, max_val=15, default=1)
-        self.inp_lap_min.pack(side="left", padx=(0, 3))
-        ctk.CTkLabel(lap_frame, text="m", text_color="gray").pack(side="left", padx=(0, 5))
-        self.inp_lap_sec = CTkSpinbox(lap_frame, width=64, step_size=1, min_val=0, max_val=59, default=45)
-        self.inp_lap_sec.pack(side="left", padx=(0, 3))
-        ctk.CTkLabel(lap_frame, text="s", text_color="gray").pack(side="left", padx=(0, 5))
-        self.inp_lap_ms = CTkSpinbox(lap_frame, width=72, step_size=50, min_val=0, max_val=999, default=0)
-        self.inp_lap_ms.pack(side="left", padx=(0, 3))
-        ctk.CTkLabel(lap_frame, text="ms", text_color="gray").pack(side="left")
-
-        # Fila 2: Consumos
-        ctk.CTkLabel(form_frame, text="Gasolina/Vuelta (L):", font=("Arial", 12, "bold")).grid(row=2, column=0, padx=8, pady=6, sticky="e")
-        self.inp_gas = CTkSpinbox(form_frame, width=140, step_size=0.1, min_val=0, max_val=50, default=3.0, decimals=2)
-        self.inp_gas.grid(row=2, column=1, padx=8, pady=6, sticky="w")
-
-        ctk.CTkLabel(form_frame, text="E. Virtual/Vuelta (%):", font=("Arial", 12, "bold")).grid(row=2, column=2, padx=8, pady=6, sticky="e")
-        self.inp_ev = CTkSpinbox(form_frame, width=140, step_size=0.1, min_val=0, max_val=100, default=0.0, decimals=2)
-        self.inp_ev.grid(row=2, column=3, padx=8, pady=6, sticky="w")
-
-        # Fila 3: Capacidad tanque y Máx Energía Virtual
-        ctk.CTkLabel(form_frame, text="Capacidad Tanque (L):", font=("Arial", 12, "bold")).grid(row=3, column=0, padx=8, pady=6, sticky="e")
-        self.inp_tanque = CTkSpinbox(form_frame, width=140, step_size=1, min_val=1, max_val=200, default=100)
-        self.inp_tanque.grid(row=3, column=1, padx=8, pady=6, sticky="w")
-
-        ctk.CTkLabel(form_frame, text="Máx E. Virtual (%):", font=("Arial", 12, "bold")).grid(row=3, column=2, padx=8, pady=6, sticky="e")
-        self.inp_max_ev = CTkSpinbox(form_frame, width=140, step_size=1, min_val=1, max_val=100, default=100)
-        self.inp_max_ev.grid(row=3, column=3, padx=8, pady=6, sticky="w")
-
-        # Fila 4: Pilotos y Pit base / Gomas
-        ctk.CTkLabel(form_frame, text="Número de Pilotos:", font=("Arial", 12, "bold")).grid(row=4, column=0, padx=8, pady=6, sticky="e")
-        self.inp_pilotos = CTkSpinbox(form_frame, width=140, step_size=1, min_val=1, max_val=6, default=1)
-        self.inp_pilotos.grid(row=4, column=1, padx=8, pady=6, sticky="w")
-
-        ctk.CTkLabel(form_frame, text="Pit base / Gomas (s):", font=("Arial", 12, "bold")).grid(row=4, column=2, padx=8, pady=6, sticky="e")
-        pit_sub = ctk.CTkFrame(form_frame, fg_color="transparent")
-        pit_sub.grid(row=4, column=3, padx=8, pady=6, sticky="w")
-        self.inp_pit_base = CTkSpinbox(pit_sub, width=78, step_size=1, min_val=0, max_val=300, default=45)
-        self.inp_pit_base.pack(side="left", padx=(0, 6))
-        self.inp_pit_gomas = CTkSpinbox(pit_sub, width=78, step_size=1, min_val=0, max_val=120, default=25)
-        self.inp_pit_gomas.pack(side="left")
-
-        # Fila 5: Estrategia de ruedas (6 opciones)
-        ctk.CTkLabel(form_frame, text="Estrategia ruedas:", font=("Arial", 12, "bold")).grid(row=5, column=0, padx=8, pady=6, sticky="e")
-        self.combo_est_ruedas = ctk.CTkOptionMenu(
-            form_frame,
-            values=[
-                "Calcular estrategia óptima",
-                "Sin cambio de ruedas",
-                "Cambiar en cada parada",
-                "Cambiar cada 2 paradas",
-                "Cambiar cada 3 paradas",
-                "Cambiar cada 4 paradas"
-            ],
-            command=self.actualizar_ui_ruedas,
-            width=260
-        )
-        self.combo_est_ruedas.set("Cambiar en cada parada")
-        self.combo_est_ruedas.grid(row=5, column=1, columnspan=3, padx=8, pady=6, sticky="w")
-
-        # Fila 6: Panel dinámico para "Calcular estrategia óptima"
-        self.frame_optima = ctk.CTkFrame(form_frame, fg_color="#252525", corner_radius=6)
-
-        ctk.CTkLabel(self.frame_optima, text="Neumáticos disponibles:", font=("Arial", 12, "bold")).grid(row=0, column=0, padx=10, pady=6, sticky="e")
-        self.inp_ruedas_disp = CTkSpinbox(self.frame_optima, width=105, step_size=2, min_val=0, max_val=100, default=14)
-        self.inp_ruedas_disp.grid(row=0, column=1, padx=8, pady=6, sticky="w")
-
-        self.var_warmers = ctk.BooleanVar(value=False)
-        self.chk_warmers = ctk.CTkCheckBox(
-            self.frame_optima,
-            text="Usar calentadores (Tyre warmers)",
-            variable=self.var_warmers,
-            font=("Arial", 12)
-        )
-        self.chk_warmers.grid(row=0, column=2, columnspan=2, padx=15, pady=6, sticky="w")
-
-        ctk.CTkLabel(self.frame_optima, text="Desgaste / vuelta (%):", font=("Arial", 12, "bold")).grid(row=1, column=0, padx=10, pady=6, sticky="e")
-        self.inp_desgaste = CTkSpinbox(self.frame_optima, width=105, step_size=0.1, min_val=0, max_val=25, default=1.00, decimals=2)
-        self.inp_desgaste.grid(row=1, column=1, padx=8, pady=6, sticky="w")
-
-        self.var_detallado = ctk.BooleanVar(value=False)
-        self.chk_detallado = ctk.CTkCheckBox(
-            self.frame_optima,
-            text="Desgaste detallado por rueda",
-            variable=self.var_detallado,
-            command=self.toggle_desgaste_detallado,
-            font=("Arial", 12)
-        )
-        self.chk_detallado.grid(row=1, column=2, columnspan=2, padx=15, pady=6, sticky="w")
-
-        # Subpanel de desgaste detallado (4 ruedas)
-        self.frame_desgaste_det = ctk.CTkFrame(self.frame_optima, fg_color="transparent")
-        for idx, (lbl, attr) in enumerate([("DI %:", "inp_wear_fl"), ("DD %:", "inp_wear_fr"), ("TI %:", "inp_wear_rl"), ("TD %:", "inp_wear_rr")]):
-            ctk.CTkLabel(self.frame_desgaste_det, text=lbl, font=("Arial", 11, "bold"), text_color="gray").grid(row=0, column=idx*2, padx=(8, 2), pady=4)
-            ent = CTkSpinbox(self.frame_desgaste_det, width=78, step_size=0.1, min_val=0, max_val=25, default=1.00, decimals=2)
-            ent.grid(row=0, column=idx*2 + 1, padx=(0, 8), pady=4)
-            setattr(self, attr, ent)
-
-        # Fila 7: Botones de Resetear y Generar Estrategia
-        btn_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
-        btn_frame.grid(row=7, column=0, columnspan=4, padx=10, pady=8, sticky="we")
-        btn_frame.grid_columnconfigure(0, weight=1)
-        btn_frame.grid_columnconfigure(1, weight=3)
-
-        btn_reset = ctk.CTkButton(
-            btn_frame,
-            text="↺ Resetear",
-            font=("Arial", 13, "bold"),
-            fg_color="#4a4a4a",
-            hover_color="#333333",
-            command=self.resetear_estrategia
-        )
-        btn_reset.grid(row=0, column=0, padx=(0, 8), sticky="we")
-
-        btn_calc = ctk.CTkButton(
-            btn_frame,
-            text="Generar Estrategia",
-            font=("Arial", 13, "bold"),
-            fg_color="#e63946",
-            hover_color="#d32f2f",
-            command=self.ejecutar_estrategia
-        )
-        btn_calc.grid(row=0, column=1, sticky="we")
-
-        self.frame_resultados_estrategia = ctk.CTkFrame(self.tab_estrategia, fg_color="transparent")
-        self.frame_resultados_estrategia.pack(fill="both", expand=True)
-
-        self.lbl_ia_resumen = ctk.CTkLabel(
-            self.frame_resultados_estrategia,
-            text="Introduce los parámetros de carrera y pulsa Generar Estrategia.",
-            font=("Arial", 13),
-            text_color="gray",
-            justify="left",
-            wraplength=820
-        )
-        self.lbl_ia_resumen.pack(pady=8, padx=10, anchor="w")
-
-        self.scroll_stints = ctk.CTkScrollableFrame(self.frame_resultados_estrategia, fg_color="#1a1a1a")
-        self.scroll_stints.pack(fill="both", expand=True, padx=5, pady=5)
-
-    def actualizar_ui_clase(self, seleccion):
-        if "LMP2" in seleccion:
-            self.inp_ev.set(0.0)
-            self.inp_ev.configure(state="disabled")
-            self.inp_max_ev.set(100)
-            self.inp_max_ev.configure(state="disabled")
-        else:
-            self.inp_ev.configure(state="normal")
-            self.inp_max_ev.configure(state="normal")
-
-    def actualizar_ui_ruedas(self, seleccion):
-        if seleccion == "Calcular estrategia óptima":
-            self.frame_optima.grid(row=6, column=0, columnspan=4, padx=10, pady=(2, 6), sticky="we")
-        else:
-            self.frame_optima.grid_forget()
-
-    def toggle_desgaste_detallado(self):
-        if self.var_detallado.get():
-            self.inp_desgaste.configure(state="disabled")
-            self.frame_desgaste_det.grid(row=2, column=0, columnspan=4, padx=10, pady=(2, 6), sticky="w")
-        else:
-            self.inp_desgaste.configure(state="normal")
-            self.frame_desgaste_det.grid_forget()
-
-    def resetear_estrategia(self):
-        self.combo_clase_est.set("Hypercar / LMGT3")
-        self.actualizar_ui_clase("Hypercar / LMGT3")
-        self.combo_modo_lap.set("Safe Lap (+3%)")
-
-        self.inp_dur_hrs.set(1)
-        self.inp_dur_mins.set(0)
-        self.inp_lap_min.set(1)
-        self.inp_lap_sec.set(45)
-        self.inp_lap_ms.set(0)
-
-        self.inp_gas.set(3.0)
-        self.inp_ev.set(0.0)
-        self.inp_tanque.set(100)
-        self.inp_max_ev.set(100)
-        self.inp_pilotos.set(1)
-        self.inp_pit_base.set(45)
-        self.inp_pit_gomas.set(25)
-
-        self.combo_est_ruedas.set("Cambiar en cada parada")
-        self.actualizar_ui_ruedas("Cambiar en cada parada")
-
-        self.inp_ruedas_disp.set(14)
-        self.inp_desgaste.set(1.00)
-        self.var_warmers.set(False)
-        self.var_detallado.set(False)
-        self.toggle_desgaste_detallado()
-        for attr in ("inp_wear_fl", "inp_wear_fr", "inp_wear_rl", "inp_wear_rr"):
-            getattr(self, attr).set(1.00)
-
-        for w in self.scroll_stints.winfo_children():
-            w.destroy()
-        self.lbl_ia_resumen.configure(
-            text="Introduce los parámetros de carrera y pulsa Generar Estrategia.",
-            text_color="gray"
-        )
-
-    def _to_float(self, texto, default=0.0):
-        t = texto.strip().replace(",", ".")
-        return float(t) if t else default
-
-    def ejecutar_estrategia(self):
-        try:
-            clase_sel = self.combo_clase_est.get()
-            usa_ve = "LMP2" not in clase_sel
-
-            hrs = self._to_float(self.inp_dur_hrs.get(), 0.0)
-            mins = self._to_float(self.inp_dur_mins.get(), 0.0)
-            dur_total_min = hrs * 60.0 + mins
-
-            lap_m = self._to_float(self.inp_lap_min.get(), 0.0)
-            lap_s = self._to_float(self.inp_lap_sec.get(), 0.0)
-            lap_ms = self._to_float(self.inp_lap_ms.get(), 0.0)
-            tv_seg = lap_m * 60.0 + lap_s + (lap_ms / 1000.0)
-
-            ev = self._to_float(self.inp_ev.get(), 0.0) if usa_ve else 0.0
-            gas = self._to_float(self.inp_gas.get(), 0.0)
-            tanque = self._to_float(self.inp_tanque.get(), 100.0)
-            max_ev = self._to_float(self.inp_max_ev.get(), 100.0) if usa_ve else 100.0
-            pilotos = int(self._to_float(self.inp_pilotos.get(), 1))
-            pit_base = self._to_float(self.inp_pit_base.get(), 45.0)
-            pit_gomas = self._to_float(self.inp_pit_gomas.get(), 25.0)
-
-            modo_seguro = self.combo_modo_lap.get() == "Safe Lap (+3%)"
-            mapa_ruedas = {
-                "Calcular estrategia óptima": "optima",
-                "Sin cambio de ruedas": "sin_cambio",
-                "Cambiar en cada parada": "cada_1",
-                "Cambiar cada 2 paradas": "cada_2",
-                "Cambiar cada 3 paradas": "cada_3",
-                "Cambiar cada 4 paradas": "cada_4"
-            }
-            est_ruedas = mapa_ruedas.get(self.combo_est_ruedas.get(), "cada_1")
-
-            ruedas_disp = int(self._to_float(self.inp_ruedas_disp.get(), 14))
-            if self.var_detallado.get():
-                desgaste = max(
-                    self._to_float(self.inp_wear_fl.get(), 1.0),
-                    self._to_float(self.inp_wear_fr.get(), 1.0),
-                    self._to_float(self.inp_wear_rl.get(), 1.0),
-                    self._to_float(self.inp_wear_rr.get(), 1.0)
-                )
-            else:
-                desgaste = self._to_float(self.inp_desgaste.get(), 1.0)
-
-            resultado = self.engineer.calcular_estrategia_avanzada(
-                duracion_min=dur_total_min,
-                tiempo_vuelta_seg=tv_seg,
-                ev_vuelta=ev,
-                gas_vuelta=gas,
-                cap_tanque=tanque,
-                num_pilotos=pilotos,
-                max_ev_pct=max_ev,
-                modo_seguro=modo_seguro,
-                estrategia_ruedas=est_ruedas,
-                neumaticos_disponibles=ruedas_disp,
-                desgaste_vuelta=desgaste,
-                usar_calentadores=self.var_warmers.get(),
-                pit_base_seg=pit_base,
-                cambio_gomas_seg=pit_gomas,
-                etiqueta_contexto=clase_sel
-            )
-
-            if "error" in resultado:
-                self.lbl_ia_resumen.configure(text=resultado["error"], text_color="#e74c3c")
-                return
-
-            for w in self.scroll_stints.winfo_children():
-                w.destroy()
-
-            res = resultado["resumen"]
-            ev_txt = f" | ⚡ EV Total: {res['ev_total']}%" if usa_ve else ""
-            txt_resumen = (
-                f"[{res['contexto']}] 🏁 Vueltas: {res['vueltas_totales']} | "
-                f"Stints: {res['total_stints']} | 🛑 Paradas: {res['pitstops']} | "
-                f"⏱️ Tiempo Pit Total: {res['tiempo_pit_total_seg']}s | "
-                f"🛢️ Gas Total: {res['gas_total']}L{ev_txt}\n\n"
-                f"🧠 ANÁLISIS DEL INGENIERO:\n"
-            )
-            for consejo in resultado["consejos"]:
-                txt_resumen += f"- {consejo}\n"
-            self.lbl_ia_resumen.configure(text=txt_resumen, text_color="#ecf0f1")
-
-            row_idx, col_idx = 0, 0
-            for stint in resultado["stints"]:
-                self.dibujar_tarjeta_stint(self.scroll_stints, stint, row_idx, col_idx)
-                col_idx += 1
-                if col_idx > 1:
-                    col_idx = 0
-                    row_idx += 1
-
-        except ValueError:
-            self.lbl_ia_resumen.configure(
-                text="❌ Error: Introduce valores numéricos válidos.",
-                text_color="#e74c3c"
-            )
-
-    def dibujar_tarjeta_stint(self, parent, stint_data, row, col):
-        card = ctk.CTkFrame(parent, fg_color="#2b2b2b", corner_radius=8, width=400, height=210)
-        card.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
-        card.grid_propagate(False)
-
-        color_header = "#e63946" if stint_data["ruedas_nuevas"] else "#c0392b"
-        texto_header = f"STINT {stint_data['id']}  |  {stint_data['vueltas']} LAPS ({stint_data['modo']})  |  {stint_data['piloto']}"
-        header = ctk.CTkFrame(card, fg_color=color_header, corner_radius=0, height=30)
-        header.pack(fill="x")
-        header.pack_propagate(False)
-        ctk.CTkLabel(header, text=texto_header, font=("Arial", 12, "bold"), text_color="white").pack(pady=5)
-
-        body = ctk.CTkFrame(card, fg_color="transparent")
-        body.pack(fill="both", expand=True, padx=15, pady=10)
-
-        left_col = ctk.CTkFrame(body, fg_color="transparent", width=230)
-        left_col.pack(side="left", fill="y")
-
-        target_ev_txt = f"    ⚡ {stint_data['target_ev']}%" if stint_data["target_ev"] > 0 else ""
-        req_ev_txt = f"    ⚡ {stint_data['req_ev']:.1f}%" if stint_data["req_ev"] > 0 else ""
-
-        ctk.CTkLabel(left_col, text="TARGET (PER LAP)", font=("Arial", 10, "bold"), text_color="gray").pack(anchor="w")
-        ctk.CTkLabel(
-            left_col,
-            text=f"🛢️ {stint_data['target_gas']} L{target_ev_txt}",
-            font=("Arial", 13, "bold"),
-            text_color="white"
-        ).pack(anchor="w", pady=(0, 8))
-
-        ctk.CTkLabel(left_col, text="REQUIREMENTS", font=("Arial", 10, "bold"), text_color="gray").pack(anchor="w")
-        ctk.CTkLabel(
-            left_col,
-            text=f"🛢️ {stint_data['req_gas']:.1f} L{req_ev_txt}",
-            font=("Arial", 13, "bold"),
-            text_color="white"
-        ).pack(anchor="w", pady=(0, 8))
-
-        txt_tyres = "Tyres: All tyres" if stint_data["ruedas_nuevas"] else "Tyre change: Keep tyres"
-        col_tyres = "#3498db" if stint_data["ruedas_nuevas"] else "gray"
-        pit_txt = "Salida" if stint_data["id"] == 1 else f"Pit: {stint_data['pit_seg']}s"
-        ctk.CTkLabel(left_col, text=f"PIT DETAILS ({pit_txt})  |  Vida fin: {stint_data['vida_fin_stint']}%", font=("Arial", 10, "bold"), text_color="gray").pack(anchor="w")
-        ctk.CTkLabel(left_col, text=txt_tyres, font=("Arial", 12, "bold"), text_color=col_tyres).pack(anchor="w")
-
-        right_col = ctk.CTkFrame(body, fg_color="transparent", width=110)
-        right_col.pack(side="right", fill="y", padx=8)
-
-        chasis = ctk.CTkFrame(right_col, fg_color="transparent")
-        chasis.pack(expand=True)
-
-        color_rueda = "#2980b9" if stint_data["ruedas_nuevas"] else "#4a4a4a"
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=0, column=0, padx=14, pady=10)
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=0, column=1, padx=14, pady=10)
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=1, column=0, padx=14, pady=10)
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=1, column=1, padx=14, pady=10)
 
     # --- LÓGICA DE INTERFAZ GENERAL ---
     def verificar_seleccion(self):
@@ -801,115 +222,21 @@ class LMUApp(ctk.CTk):
             return
 
         ruta_base, coche_base = seleccionados[0]
-        ruta_nuevo, coche_nuevo = seleccionados[1]
-        nombre_base = os.path.basename(ruta_base).replace(".svm", "").replace(".json", "")
-        nombre_nuevo = os.path.basename(ruta_nuevo).replace(".svm", "").replace(".json", "")
-
-        c_low = coche_base.lower()
-        categoria_detectada = "LMGT3"
-        if any(tag in c_low for tag in ["499p", "9x8", "v-series", "gr010", "963", "a424", "sc63", "hybrid v8", "hypercar", "lmh", "lmdh"]):
-            categoria_detectada = "Hypercar"
-        elif any(tag in c_low for tag in ["oreca", "lmp2"]):
-            categoria_detectada = "LMP2"
-        elif any(tag in c_low for tag in ["ligier", "duqueine", "lmp3"]):
-            categoria_detectada = "LMP3"
-
-        diferencias = self.analyzer.get_differences(ruta_base, ruta_nuevo, categoria_detectada)
-        if "error" in diferencias:
-            return
+        ruta_nuevo, _ = seleccionados[1]
 
         self.frame_top.pack_forget()
         self.tabview.pack_forget()
         self.textbox_log.pack_forget()
 
-        self.frame_comparador = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_comparador.pack(fill="both", expand=True, padx=20, pady=10)
-
-        frame_nav = ctk.CTkFrame(self.frame_comparador, fg_color="transparent")
-        frame_nav.pack(fill="x", pady=(0, 10))
-        btn_volver = ctk.CTkButton(
-            frame_nav,
-            text="◀ Volver al Gestor",
-            width=140,
-            fg_color="#4a4a4a",
-            hover_color="#333333",
-            command=self.cerrar_comparador
+        self.frame_comparador = SetupComparatorView(
+            self,
+            analyzer=self.analyzer,
+            ruta_base=ruta_base,
+            ruta_nuevo=ruta_nuevo,
+            coche_base=coche_base,
+            on_close=self.cerrar_comparador
         )
-        btn_volver.pack(side="left")
-        ctk.CTkLabel(
-            frame_nav,
-            text=f"Diferencias ({categoria_detectada})",
-            font=("Arial", 20, "bold"),
-            text_color="#3498db"
-        ).pack(side="left", padx=30)
-
-        self.tabs_comparador = ctk.CTkTabview(self.frame_comparador)
-        self.tabs_comparador.pack(fill="both", expand=True, pady=(0, 5))
-
-        mapa_activo = self.analyzer.mappings.get(categoria_detectada, self.analyzer.mappings.get("LMGT3", {}))
-        orden_tabs = list(mapa_activo.keys())
-
-        str_base = nombre_base[:35] + "..." if len(nombre_base) > 35 else nombre_base
-        str_nuevo = nombre_nuevo[:35] + "..." if len(nombre_nuevo) > 35 else nombre_nuevo
-
-        def dibujar_filas(diccionario, parent_frame, prefijo=""):
-            row_idx = 0
-            for clave, valor in diccionario.items():
-                if isinstance(valor, dict) and "base" in valor and "nuevo" in valor:
-                    bg_color = "#242424" if row_idx % 2 == 0 else "transparent"
-                    fila = ctk.CTkFrame(parent_frame, fg_color=bg_color, corner_radius=4)
-                    fila.pack(fill="x", pady=1, padx=2)
-                    es_dif = valor.get("es_diferente", False)
-                    if es_dif:
-                        param_color, col_base, col_nuevo, font_weight = "#e0e0e0", "#e74c3c", "#2ecc71", "bold"
-                    else:
-                        param_color, col_base, col_nuevo, font_weight = "#ffffff", "#ffffff", "#ffffff", "normal"
-
-                    lbl_param = ctk.CTkLabel(
-                        fila,
-                        text=f"{prefijo}{clave}",
-                        font=("Arial", 13),
-                        width=330,
-                        anchor="w",
-                        text_color=param_color
-                    )
-                    lbl_param.grid(row=0, column=0, padx=10, pady=4)
-
-                    desc = self.analyzer.tooltips.get(clave)
-                    if desc:
-                        ToolTip(lbl_param, desc)
-
-                    ctk.CTkLabel(fila, text=str(valor["base"]), font=("Arial", 13, font_weight), width=200, text_color=col_base).grid(row=0, column=1, padx=5)
-                    ctk.CTkLabel(fila, text=str(valor["nuevo"]), font=("Arial", 13, font_weight), width=200, text_color=col_nuevo).grid(row=0, column=2, padx=5)
-                    row_idx += 1
-                elif isinstance(valor, dict):
-                    lbl_cat = ctk.CTkLabel(
-                        parent_frame,
-                        text=f"{clave}".upper(),
-                        font=("Arial", 12, "bold"),
-                        text_color="#3498db",
-                        anchor="w",
-                        fg_color="#1a1a1a",
-                        corner_radius=4
-                    )
-                    lbl_cat.pack(fill="x", pady=(18, 4), padx=5, ipadx=8, ipady=4)
-                    dibujar_filas(valor, parent_frame, prefijo="    ")
-
-        for nombre_tab in orden_tabs:
-            tab_frame = self.tabs_comparador.add(nombre_tab)
-            scroll_tab = ctk.CTkScrollableFrame(tab_frame, fg_color="#1e1e1e", corner_radius=10)
-            scroll_tab.pack(fill="both", expand=True)
-            frame_hdr = ctk.CTkFrame(scroll_tab, fg_color="#333333", corner_radius=5)
-            frame_hdr.pack(fill="x", pady=(0, 10))
-            ctk.CTkLabel(frame_hdr, text="Parámetro", font=("Arial", 14, "bold"), width=330, anchor="w").grid(row=0, column=0, padx=10, pady=8)
-            ctk.CTkLabel(frame_hdr, text=f"🔴 {str_base}", font=("Arial", 13, "bold"), width=200, text_color="#e74c3c", anchor="center").grid(row=0, column=1, padx=5, pady=8)
-            ctk.CTkLabel(frame_hdr, text=f"🟢 {str_nuevo}", font=("Arial", 13, "bold"), width=200, text_color="#2ecc71", anchor="center").grid(row=0, column=2, padx=5, pady=8)
-
-            datos_tab = diferencias.get(nombre_tab, {})
-            if not datos_tab:
-                ctk.CTkLabel(scroll_tab, text="No hay diferencias mecánicas.", font=("Arial", 14, "italic"), text_color="gray").pack(pady=60)
-            else:
-                dibujar_filas(datos_tab, scroll_tab)
+        self.frame_comparador.pack(fill="both", expand=True, padx=20, pady=10)
 
     def cerrar_comparador(self):
         if hasattr(self, "frame_comparador"):
@@ -931,8 +258,8 @@ class LMUApp(ctk.CTk):
                     url_descarga = data.get("url", GITHUB_RELEASES_URL)
                     if version_remota > APP_VERSION:
                         self.after(0, lambda: self.mostrar_aviso_actualizacion(version_remota, url_descarga))
-            except Exception:
-                pass
+            except Exception as e:
+                self.log(f"⚠️ Error buscando actualizaciones: {e}")
         threading.Thread(target=check, daemon=True).start()
 
     def mostrar_aviso_actualizacion(self, version_remota, url_descarga):

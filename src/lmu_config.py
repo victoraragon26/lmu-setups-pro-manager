@@ -15,6 +15,22 @@ DEFAULT_TOOLTIPS = {
     "Caída Izquierda": "Ángulo Camber. Más negativo = más agarre en paso por curva, pero peor tracción en recta."
 }
 
+# --- TIEMPOS ESTIMADOS DE PÉRDIDA EN PIT LANE POR CIRCUITO (SEGUNDOS) ---
+DEFAULT_PIT_TIMES = {
+    "Personalizado": 35,
+    "Bahrain": 38,
+    "COTA": 36,
+    "Fuji": 34,
+    "Imola": 35,
+    "Interlagos": 32,
+    "Le Mans": 45,
+    "Lusail (Qatar)": 36,
+    "Monza": 30,
+    "Portimão": 31,
+    "Sebring": 37,
+    "Spa-Francorchamps": 44,
+}
+
 # --- PLANTILLAS MULTI-CATEGORÍA ---
 BASE_TABS = {
     "RUEDAS Y FRENOS": {
@@ -288,6 +304,7 @@ class LMUConfigManager:
     def __init__(self):
         self.mappings = {}
         self.tooltips = {}
+        self.pit_times = {}
         self._cargar_configuraciones_externas()
 
     def _fusionar_datos(self, base, usuario):
@@ -298,33 +315,33 @@ class LMUConfigManager:
                 self._fusionar_datos(valor, usuario[clave])
         return usuario
 
+    def _cargar_o_fusionar(self, ruta_archivo, por_defecto):
+        if not os.path.exists(ruta_archivo):
+            datos = json.loads(json.dumps(por_defecto))
+        else:
+            try:
+                with open(ruta_archivo, "r", encoding="utf-8") as f:
+                    datos_usuario = json.load(f)
+                datos = self._fusionar_datos(json.loads(json.dumps(por_defecto)), datos_usuario)
+            except Exception:
+                datos = json.loads(json.dumps(por_defecto))
+        try:
+            with open(ruta_archivo, "w", encoding="utf-8") as f:
+                json.dump(datos, f, indent=4, ensure_ascii=False)
+        except Exception:
+            pass
+        return datos
+
     def _cargar_configuraciones_externas(self):
         carpeta_app = os.path.join(os.getenv("APPDATA"), "LMU Setups Pro Manager")
         os.makedirs(carpeta_app, exist_ok=True)
 
-        ruta_mappings = os.path.join(carpeta_app, "mappings.json")
-        ruta_tooltips = os.path.join(carpeta_app, "tooltips.json")
-
-        if not os.path.exists(ruta_mappings):
-            self.mappings = DEFAULT_MAPPINGS
-        else:
-            try:
-                with open(ruta_mappings, 'r', encoding='utf-8') as f:
-                    datos_usuario = json.load(f)
-                self.mappings = self._fusionar_datos(DEFAULT_MAPPINGS, datos_usuario)
-            except Exception:
-                self.mappings = DEFAULT_MAPPINGS
-        with open(ruta_mappings, 'w', encoding='utf-8') as f:
-            json.dump(self.mappings, f, indent=4, ensure_ascii=False)
-
-        if not os.path.exists(ruta_tooltips):
-            self.tooltips = DEFAULT_TOOLTIPS
-        else:
-            try:
-                with open(ruta_tooltips, 'r', encoding='utf-8') as f:
-                    datos_usuario = json.load(f)
-                self.tooltips = self._fusionar_datos(DEFAULT_TOOLTIPS, datos_usuario)
-            except Exception:
-                self.tooltips = DEFAULT_TOOLTIPS
-        with open(ruta_tooltips, 'w', encoding='utf-8') as f:
-            json.dump(self.tooltips, f, indent=4, ensure_ascii=False)
+        self.mappings = self._cargar_o_fusionar(
+            os.path.join(carpeta_app, "mappings.json"), DEFAULT_MAPPINGS
+        )
+        self.tooltips = self._cargar_o_fusionar(
+            os.path.join(carpeta_app, "tooltips.json"), DEFAULT_TOOLTIPS
+        )
+        self.pit_times = self._cargar_o_fusionar(
+            os.path.join(carpeta_app, "pit_times.json"), DEFAULT_PIT_TIMES
+        )
