@@ -57,7 +57,7 @@ from credentials import API_ID, API_HASH, BOT_USERNAME
 CARPETA_APP = os.path.join(os.getenv("APPDATA"), "LMU Setups Pro Manager")
 os.makedirs(CARPETA_APP, exist_ok=True)
 CONFIG_FILE = os.path.join(CARPETA_APP, "config.json")
-APP_VERSION = "0.2.1"
+APP_VERSION = "0.3.0"
 
 GITHUB_VERSION_URL = "https://raw.githubusercontent.com/victoraragon26/lmu-setups-pro-manager/main/config/version.json"
 GITHUB_RELEASES_URL = "https://github.com/victoraragon26/lmu-setups-pro-manager/releases"
