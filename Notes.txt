@@ -1,0 +1,6 @@
+-- COMANDO GENERAR .EXE
+pyinstaller --onefile --windowed --name "LMU_SetupsProManager" --icon="assets/LMU_Setups_Pro_Manager.ico" --add-data="assets/LMU_Setups_Pro_Manager.ico;." src/lmu_downloader.py
+
+pyinstaller --onefile --windowed --name "LMU_SetupsProManager" --icon="assets/LMU_Setups_Pro_Manager.ico" --add-data="assets;assets" --collect-all customtkinter --paths="src" src/lmu_downloader.py
+
+pyinstaller --clean --onefile --windowed --name "LMU_SetupsProManager" --icon="assets/LMU_Setups_Pro_Manager.ico" --add-data="assets;assets" --collect-all customtkinter --paths="src" src/lmu_downloader.py
