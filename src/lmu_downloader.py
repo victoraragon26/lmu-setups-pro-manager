@@ -24,7 +24,30 @@ from lmu_tracks import obtener_carpeta_circuito
 from lmu_parser import extraer_version_archivo, extraer_creador_fallback
 from lmu_analyzer import LMUSetupAnalyzer
 from lmu_strategy import LMURaceEngineer
-from ui_widgets import ModernDialog
+from ui_widgets import (
+    BG_APP,
+    BG_SURFACE,
+    BG_SURFACE_ALT,
+    BG_INPUT,
+    BORDER_SUBTLE,
+    BORDER_ACCENT,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
+    TEXT_MUTED,
+    ACCENT_PRIMARY,
+    ACCENT_PRIMARY_HOVER,
+    ACCENT_SUCCESS,
+    ACCENT_SUCCESS_HOVER,
+    ACCENT_WARNING,
+    ACCENT_DANGER,
+    ACCENT_DANGER_HOVER,
+    ACCENT_INFO,
+    BTN_NEUTRAL,
+    BTN_NEUTRAL_HOVER,
+    ModernDialog,
+    SmoothScrollableFrame,
+    ui_font,
+)
 from ui_strategy import StrategyTab
 from ui_comparator import SetupComparatorView
 
@@ -55,7 +78,10 @@ class LMUApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(f"LMU Setups Pro Manager (v{APP_VERSION})")
-        self.geometry("940x900")
+        self.geometry("1040x880")
+        self.minsize(920, 720)
+        self.configure(fg_color=BG_APP)
+
         self.ruta_destino = ""
         self.bot_is_running = False
         self.analyzer = LMUSetupAnalyzer()
@@ -72,8 +98,13 @@ class LMUApp(ctk.CTk):
         self.subcarpeta_circuito = ""
         self.descarga_en_curso = False
         self.checkboxes_setups = []
+        self.setups_cache = []
         self.meta_db = {}
         self.app_lo_silencio = False
+        self._scan_gen = 0
+        self._render_gen = 0
+        self._search_after_id = None
+        self._log_visible = True
 
         ruta_sesion = os.path.join(CARPETA_APP, "mi_sesion_lmu")
         self.client = TelegramClient(ruta_sesion, API_ID, API_HASH)
@@ -82,115 +113,329 @@ class LMUApp(ctk.CTk):
         threading.Thread(target=self.start_async_loop, daemon=True).start()
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
-        # INTERFAZ SUPERIOR
-        self.frame_top = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_top.pack(pady=10, fill="x", padx=20)
-        self.btn_carpeta = ctk.CTkButton(self.frame_top, text="Carpeta LMU", command=self.seleccionar_carpeta, width=120)
-        self.btn_carpeta.grid(row=0, column=0, padx=5)
-        self.label_ruta = ctk.CTkLabel(self.frame_top, text="Ruta no seleccionada", text_color="gray", width=250, anchor="w")
-        self.label_ruta.grid(row=0, column=1, padx=5)
-        self.btn_iniciar = ctk.CTkButton(
-            self.frame_top,
-            text="Conectar al Bot",
-            fg_color="green",
-            hover_color="darkgreen",
-            command=self.toggle_bot,
-            width=120
+        # --- CABECERA MODERNA ---
+        self.frame_top = ctk.CTkFrame(
+            self,
+            fg_color=BG_SURFACE,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER_SUBTLE
         )
-        self.btn_iniciar.grid(row=0, column=2, padx=5)
+        self.frame_top.pack(pady=(12, 8), fill="x", padx=16)
 
-        self.frame_login = ctk.CTkFrame(self, fg_color="#333333", corner_radius=10)
-        self.label_login = ctk.CTkLabel(self.frame_login, text="Inicia sesión en Telegram:", font=("Arial", 14, "bold"))
-        self.entry_phone = ctk.CTkEntry(self.frame_login, placeholder_text="Teléfono (ej: +34...)", width=220)
-        self.btn_phone = ctk.CTkButton(self.frame_login, text="Enviar Código", command=self.pedir_codigo)
-        self.entry_code = ctk.CTkEntry(self.frame_login, placeholder_text="Código SMS/Telegram", width=220)
-        self.btn_code = ctk.CTkButton(self.frame_login, text="Iniciar Sesión", command=self.enviar_codigo)
+        brand_box = ctk.CTkFrame(self.frame_top, fg_color="transparent")
+        brand_box.pack(side="left", padx=(14, 10), pady=10)
+        ctk.CTkLabel(
+            brand_box,
+            text="LMU Setups Pro",
+            font=ui_font(16, "bold"),
+            text_color=TEXT_PRIMARY
+        ).pack(side="left")
+        ctk.CTkLabel(
+            brand_box,
+            text=f"v{APP_VERSION}",
+            font=ui_font(11, "bold", mono=True),
+            text_color=ACCENT_INFO,
+            fg_color=BG_SURFACE_ALT,
+            corner_radius=6,
+            padx=8,
+            pady=2
+        ).pack(side="left", padx=(8, 0))
 
-        # TABS PRINCIPALES
-        self.tabview = ctk.CTkTabview(self, width=890, height=580)
-        self.tabview.pack(pady=10, padx=10, fill="both", expand=True)
-        self.tab_descargas = self.tabview.add("📥 Descargas")
-        self.tab_gestor = self.tabview.add("⚙️ Gestor de Setups")
-        self.tab_estrategia = self.tabview.add("⏱️ Estrategia y Stints")
+        path_box = ctk.CTkFrame(self.frame_top, fg_color="transparent")
+        path_box.pack(side="left", fill="x", expand=True, padx=10, pady=10)
+        self.btn_carpeta = ctk.CTkButton(
+            path_box,
+            text="Carpeta LMU",
+            command=self.seleccionar_carpeta,
+            width=116,
+            height=32,
+            corner_radius=8,
+            fg_color=BTN_NEUTRAL,
+            hover_color=BTN_NEUTRAL_HOVER,
+            text_color=TEXT_PRIMARY,
+            font=ui_font(12, "bold")
+        )
+        self.btn_carpeta.pack(side="left", padx=(0, 8))
+
+        self.label_ruta = ctk.CTkLabel(
+            path_box,
+            text="Ruta no seleccionada",
+            text_color=TEXT_MUTED,
+            fg_color=BG_INPUT,
+            corner_radius=8,
+            padx=10,
+            pady=5,
+            anchor="w",
+            font=ui_font(11, mono=True)
+        )
+        self.label_ruta.pack(side="left", fill="x", expand=True)
+
+        conn_box = ctk.CTkFrame(self.frame_top, fg_color="transparent")
+        conn_box.pack(side="right", padx=(10, 14), pady=10)
+        self.lbl_estado_bot = ctk.CTkLabel(
+            conn_box,
+            text="Desconectado",
+            font=ui_font(11, "bold"),
+            text_color=TEXT_MUTED,
+            fg_color=BG_SURFACE_ALT,
+            corner_radius=6,
+            padx=10,
+            pady=4
+        )
+        self.lbl_estado_bot.pack(side="left", padx=(0, 8))
+
+        self.btn_iniciar = ctk.CTkButton(
+            conn_box,
+            text="Conectar al Bot",
+            fg_color=ACCENT_SUCCESS,
+            hover_color=ACCENT_SUCCESS_HOVER,
+            text_color=TEXT_PRIMARY,
+            font=ui_font(12, "bold"),
+            command=self.toggle_bot,
+            width=132,
+            height=32,
+            corner_radius=8
+        )
+        self.btn_iniciar.pack(side="left")
+
+        # --- LOGIN INLINE ---
+        self.frame_login = ctk.CTkFrame(
+            self,
+            fg_color=BG_SURFACE,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER_ACCENT
+        )
+        self.label_login = ctk.CTkLabel(
+            self.frame_login,
+            text="Inicia sesión en Telegram:",
+            font=ui_font(13, "bold"),
+            text_color=TEXT_PRIMARY
+        )
+        self.entry_phone = ctk.CTkEntry(
+            self.frame_login,
+            placeholder_text="Teléfono (ej: +34...)",
+            width=210,
+            height=32,
+            fg_color=BG_INPUT,
+            border_color=BORDER_ACCENT,
+            font=ui_font(12)
+        )
+        self.entry_phone.bind("<Return>", lambda e: self.pedir_codigo())
+        self.btn_phone = ctk.CTkButton(
+            self.frame_login,
+            text="Enviar Código",
+            height=32,
+            corner_radius=8,
+            fg_color=ACCENT_PRIMARY,
+            hover_color=ACCENT_PRIMARY_HOVER,
+            font=ui_font(12, "bold"),
+            command=self.pedir_codigo
+        )
+        self.entry_code = ctk.CTkEntry(
+            self.frame_login,
+            placeholder_text="Código SMS/Telegram",
+            width=190,
+            height=32,
+            fg_color=BG_INPUT,
+            border_color=BORDER_ACCENT,
+            font=ui_font(12)
+        )
+        self.entry_code.bind("<Return>", lambda e: self.enviar_codigo())
+        self.btn_code = ctk.CTkButton(
+            self.frame_login,
+            text="Iniciar Sesión",
+            height=32,
+            corner_radius=8,
+            fg_color=ACCENT_SUCCESS,
+            hover_color=ACCENT_SUCCESS_HOVER,
+            font=ui_font(12, "bold"),
+            command=self.enviar_codigo
+        )
+
+        # --- TABS PRINCIPALES ---
+        self.tabview = ctk.CTkTabview(
+            self,
+            fg_color=BG_SURFACE,
+            border_width=1,
+            border_color=BORDER_SUBTLE,
+            corner_radius=12,
+            segmented_button_fg_color=BG_APP,
+            segmented_button_selected_color=ACCENT_PRIMARY,
+            segmented_button_selected_hover_color=ACCENT_PRIMARY_HOVER,
+            segmented_button_unselected_color=BG_SURFACE_ALT,
+            segmented_button_unselected_hover_color=BTN_NEUTRAL_HOVER,
+            text_color=TEXT_PRIMARY
+        )
+        self.tabview.pack(pady=(0, 8), padx=16, fill="both", expand=True)
+        self.tab_descargas = self.tabview.add("Descargas")
+        self.tab_gestor = self.tabview.add("Gestor de Setups")
+        self.tab_estrategia = self.tabview.add("Estrategia y Stints")
 
         # 1. PESTAÑA DESCARGAS
-        self.frame_bot_pantalla = ctk.CTkScrollableFrame(self.tab_descargas, fg_color="#1e1e1e", corner_radius=15)
-        self.frame_bot_pantalla.pack(pady=10, padx=10, fill="both", expand=True)
-        self.label_info = ctk.CTkLabel(
-            self.frame_bot_pantalla,
-            text="Selecciona tu carpeta y conecta para empezar...",
-            text_color="gray",
-            font=("Arial", 14)
+        self.frame_bot_pantalla = SmoothScrollableFrame(
+            self.tab_descargas,
+            fg_color=BG_APP,
+            corner_radius=10,
+            scroll_speed=5
         )
-        self.label_info.pack(pady=40)
+        self.frame_bot_pantalla.pack(pady=6, padx=6, fill="both", expand=True)
+        self._mostrar_estado_inicial_descargas()
 
         # 2. PESTAÑA GESTOR
-        self.top_gestor = ctk.CTkFrame(self.tab_gestor, fg_color="transparent")
-        self.top_gestor.pack(fill="x", pady=10)
+        self.top_gestor = ctk.CTkFrame(
+            self.tab_gestor,
+            fg_color=BG_SURFACE_ALT,
+            corner_radius=10,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
+        self.top_gestor.pack(fill="x", pady=(6, 6), padx=6)
+
         try:
-            icon_refresh = ctk.CTkImage(Image.open(resource_path("assets/refresh.png")), size=(18, 18))
-            icon_trash = ctk.CTkImage(Image.open(resource_path("assets/trash.png")), size=(18, 18))
+            icon_refresh = ctk.CTkImage(Image.open(resource_path("assets/refresh.png")), size=(16, 16))
+            icon_trash = ctk.CTkImage(Image.open(resource_path("assets/trash.png")), size=(16, 16))
         except Exception:
             icon_refresh, icon_trash = None, None
 
+        filtros_row = ctk.CTkFrame(self.top_gestor, fg_color="transparent")
+        filtros_row.pack(fill="x", padx=10, pady=(10, 6))
+
         self.btn_refresh = ctk.CTkButton(
-            self.top_gestor,
-            text="" if icon_refresh else "↻",
+            filtros_row,
+            text="" if icon_refresh else "Refrescar",
             image=icon_refresh,
             command=self.actualizar_lista_circuitos,
-            width=40
+            width=36 if icon_refresh else 80,
+            height=30,
+            corner_radius=8,
+            fg_color=BTN_NEUTRAL,
+            hover_color=BTN_NEUTRAL_HOVER
         )
-        self.btn_refresh.pack(side="left", padx=2)
+        self.btn_refresh.pack(side="left", padx=(0, 6))
+
+        self.entry_buscar = ctk.CTkEntry(
+            filtros_row,
+            placeholder_text="Buscar setup...",
+            height=30,
+            fg_color=BG_INPUT,
+            border_color=BORDER_ACCENT,
+            corner_radius=8,
+            font=ui_font(12),
+            text_color=TEXT_PRIMARY
+        )
+        self.entry_buscar.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.entry_buscar.bind("<KeyRelease>", self._on_search_change)
+
+        opt_gestor_style = {
+            "fg_color": BG_INPUT,
+            "button_color": BORDER_ACCENT,
+            "button_hover_color": BTN_NEUTRAL_HOVER,
+            "dropdown_fg_color": BG_SURFACE_ALT,
+            "dropdown_hover_color": ACCENT_PRIMARY,
+            "text_color": TEXT_PRIMARY,
+            "font": ui_font(12),
+            "corner_radius": 8,
+            "height": 30,
+        }
+
         self.combo_circuitos = ctk.CTkOptionMenu(
-            self.top_gestor,
+            filtros_row,
             values=["Todos los circuitos"],
             command=self.aplicar_filtros_dinamicos,
-            width=150
+            width=165,
+            **opt_gestor_style
         )
-        self.combo_circuitos.pack(side="left", padx=2)
+        self.combo_circuitos.pack(side="left", padx=3)
         self.combo_coches = ctk.CTkOptionMenu(
-            self.top_gestor,
+            filtros_row,
             values=["Todos los coches"],
             command=self.aplicar_filtros_dinamicos,
-            width=170
+            width=175,
+            **opt_gestor_style
         )
-        self.combo_coches.pack(side="left", padx=2)
+        self.combo_coches.pack(side="left", padx=3)
         self.combo_creadores = ctk.CTkOptionMenu(
-            self.top_gestor,
+            filtros_row,
             values=["Todos los creadores"],
             command=self.aplicar_filtros_dinamicos,
-            width=170
+            width=165,
+            **opt_gestor_style
         )
-        self.combo_creadores.pack(side="left", padx=2)
+        self.combo_creadores.pack(side="left", padx=(3, 0))
+
+        acciones_row = ctk.CTkFrame(self.top_gestor, fg_color="transparent")
+        acciones_row.pack(fill="x", padx=10, pady=(0, 10))
+
+        self.lbl_conteo_setups = ctk.CTkLabel(
+            acciones_row,
+            text="0 setups",
+            font=ui_font(11, "bold"),
+            text_color=TEXT_SECONDARY
+        )
+        self.lbl_conteo_setups.pack(side="left", padx=(2, 10))
+
+        self.lbl_seleccion = ctk.CTkLabel(
+            acciones_row,
+            text="0 seleccionados",
+            font=ui_font(11, "bold"),
+            text_color=TEXT_MUTED,
+            fg_color=BG_SURFACE,
+            corner_radius=6,
+            padx=8,
+            pady=2
+        )
+        self.lbl_seleccion.pack(side="left")
 
         self.btn_eliminar = ctk.CTkButton(
-            self.top_gestor,
-            text="" if icon_trash else "✕",
+            acciones_row,
+            text="" if icon_trash else "Eliminar",
             image=icon_trash,
-            fg_color="#d9534f",
-            hover_color="#c9302c",
+            fg_color=ACCENT_DANGER,
+            hover_color=ACCENT_DANGER_HOVER,
             command=self.eliminar_setups,
-            width=40
+            width=36 if icon_trash else 80,
+            height=30,
+            corner_radius=8
         )
-        self.btn_eliminar.pack(side="right", padx=2)
+        self.btn_eliminar.pack(side="right", padx=(6, 0))
+
         self.btn_comparar = ctk.CTkButton(
-            self.top_gestor,
-            text="⚖️ Comparar",
+            acciones_row,
+            text="Comparar (0/2)",
             command=self.abrir_comparador_visual,
-            width=90,
+            width=130,
+            height=30,
+            corner_radius=8,
+            fg_color=BTN_NEUTRAL,
+            hover_color=BTN_NEUTRAL_HOVER,
+            font=ui_font(12, "bold"),
             state="disabled"
         )
-        self.btn_comparar.pack(side="right", padx=2)
-        self.btn_seleccionar_todos = ctk.CTkButton(
-            self.top_gestor,
-            text="☑️ Marcar",
-            command=self.toggle_seleccionar_todos,
-            width=80
-        )
-        self.btn_seleccionar_todos.pack(side="right", padx=2)
+        self.btn_comparar.pack(side="right", padx=4)
 
-        self.frame_lista_setups = ctk.CTkScrollableFrame(self.tab_gestor, fg_color="#2b2b2b", corner_radius=10)
-        self.frame_lista_setups.pack(fill="both", expand=True, pady=5, padx=5)
+        self.btn_seleccionar_todos = ctk.CTkButton(
+            acciones_row,
+            text="Marcar todos",
+            command=self.toggle_seleccionar_todos,
+            width=110,
+            height=30,
+            corner_radius=8,
+            fg_color=BTN_NEUTRAL,
+            hover_color=BTN_NEUTRAL_HOVER,
+            text_color=TEXT_PRIMARY,
+            font=ui_font(12, "bold")
+        )
+        self.btn_seleccionar_todos.pack(side="right", padx=4)
+
+        self.frame_lista_setups = SmoothScrollableFrame(
+            self.tab_gestor,
+            fg_color=BG_APP,
+            corner_radius=10,
+            scroll_speed=5
+        )
+        self.frame_lista_setups.pack(fill="both", expand=True, pady=(0, 6), padx=6)
 
         # 3. PESTAÑA ESTRATEGIA Y STINTS (Módulo externo)
         self.strategy_tab = StrategyTab(
@@ -200,21 +445,122 @@ class LMUApp(ctk.CTk):
         )
         self.strategy_tab.pack(fill="both", expand=True)
 
-        self.textbox_log = ctk.CTkTextbox(self, height=80, state="disabled", fg_color="#1a1a1a")
-        self.textbox_log.pack(pady=(0, 10), padx=20, fill="x")
+        # --- REGISTRO DE ACTIVIDAD COMPACTO ---
+        self.frame_log = ctk.CTkFrame(
+            self,
+            fg_color=BG_SURFACE,
+            corner_radius=10,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
+        self.frame_log.pack(pady=(0, 12), padx=16, fill="x")
+
+        log_hdr = ctk.CTkFrame(self.frame_log, fg_color="transparent")
+        log_hdr.pack(fill="x", padx=10, pady=(6, 2))
+        ctk.CTkLabel(
+            log_hdr,
+            text="REGISTRO DE ACTIVIDAD",
+            font=ui_font(10, "bold"),
+            text_color=TEXT_MUTED
+        ).pack(side="left")
+        self.btn_toggle_log = ctk.CTkButton(
+            log_hdr,
+            text="Ocultar",
+            width=64,
+            height=22,
+            corner_radius=6,
+            fg_color=BG_SURFACE_ALT,
+            hover_color=BTN_NEUTRAL_HOVER,
+            text_color=TEXT_SECONDARY,
+            font=ui_font(10, "bold"),
+            command=self._toggle_log
+        )
+        self.btn_toggle_log.pack(side="right")
+
+        self.textbox_log = ctk.CTkTextbox(
+            self.frame_log,
+            height=70,
+            state="disabled",
+            fg_color=BG_INPUT,
+            text_color=TEXT_SECONDARY,
+            font=ui_font(11, mono=True),
+            corner_radius=8
+        )
+        self.textbox_log.pack(pady=(2, 8), padx=10, fill="x")
 
         self.client.add_event_handler(self.handler_mensajes, events.NewMessage(chats=BOT_USERNAME))
         self.client.add_event_handler(self.handler_mensajes, events.MessageEdited(chats=BOT_USERNAME))
         self.cargar_ruta_guardada()
         self.after(2000, self.verificar_actualizaciones)
 
+    def _mostrar_estado_inicial_descargas(self):
+        for widget in self.frame_bot_pantalla.winfo_children():
+            widget.destroy()
+        card = ctk.CTkFrame(
+            self.frame_bot_pantalla,
+            fg_color=BG_SURFACE,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
+        card.pack(pady=40, padx=40, fill="x")
+
+        ruta_ok = bool(self.ruta_destino and os.path.exists(self.ruta_destino))
+        titulo = "Carpeta LMU lista" if ruta_ok else "Configura tu carpeta de Le Mans Ultimate"
+        subtitulo = (
+            "Pulsa 'Conectar al Bot' en la barra superior para abrir el menú de descarga."
+            if ruta_ok
+            else "Selecciona tu carpeta de LMU (o UserData/player/Settings) y conecta al bot para descargar setups."
+        )
+        color_titulo = ACCENT_SUCCESS if ruta_ok else TEXT_PRIMARY
+
+        ctk.CTkLabel(card, text=titulo, font=ui_font(16, "bold"), text_color=color_titulo).pack(pady=(24, 6), padx=20)
+        self.label_info = ctk.CTkLabel(
+            card,
+            text=subtitulo,
+            text_color=TEXT_SECONDARY,
+            font=ui_font(13),
+            wraplength=560,
+            justify="center"
+        )
+        self.label_info.pack(pady=(0, 24), padx=20)
+
+    def _toggle_log(self):
+        if self._log_visible:
+            self.textbox_log.pack_forget()
+            self.btn_toggle_log.configure(text="Mostrar")
+            self._log_visible = False
+        else:
+            self.textbox_log.pack(pady=(2, 8), padx=10, fill="x")
+            self.btn_toggle_log.configure(text="Ocultar")
+            self._log_visible = True
+
+    def _set_estado_bot(self, texto, color):
+        self.lbl_estado_bot.configure(text=texto, text_color=color)
+
     # --- LÓGICA DE INTERFAZ GENERAL ---
     def verificar_seleccion(self):
         marcados = sum(1 for chk, _, _ in self.checkboxes_setups if chk.get() == 1)
+        self.lbl_seleccion.configure(
+            text=f"{marcados} seleccionado{'s' if marcados != 1 else ''}",
+            text_color=ACCENT_INFO if marcados > 0 else TEXT_MUTED
+        )
         if marcados == 2:
-            self.btn_comparar.configure(state="normal", fg_color="#f39c12", hover_color="#e67e22")
+            self.btn_comparar.configure(
+                state="normal",
+                text="Comparar (2/2)",
+                fg_color=ACCENT_WARNING,
+                hover_color="#d97706",
+                text_color="#0f1117"
+            )
         else:
-            self.btn_comparar.configure(state="disabled", fg_color=["#3a7ebf", "#1f538d"])
+            self.btn_comparar.configure(
+                state="disabled",
+                text=f"Comparar ({marcados}/2)",
+                fg_color=BTN_NEUTRAL,
+                hover_color=BTN_NEUTRAL_HOVER,
+                text_color=TEXT_MUTED
+            )
 
     def abrir_comparador_visual(self):
         seleccionados = [(ruta, coche) for chk, ruta, coche in self.checkboxes_setups if chk.get() == 1]
@@ -226,7 +572,7 @@ class LMUApp(ctk.CTk):
 
         self.frame_top.pack_forget()
         self.tabview.pack_forget()
-        self.textbox_log.pack_forget()
+        self.frame_log.pack_forget()
 
         self.frame_comparador = SetupComparatorView(
             self,
@@ -236,15 +582,15 @@ class LMUApp(ctk.CTk):
             coche_base=coche_base,
             on_close=self.cerrar_comparador
         )
-        self.frame_comparador.pack(fill="both", expand=True, padx=20, pady=10)
+        self.frame_comparador.pack(fill="both", expand=True, padx=16, pady=12)
 
     def cerrar_comparador(self):
         if hasattr(self, "frame_comparador"):
             self.frame_comparador.destroy()
             delattr(self, "frame_comparador")
-        self.frame_top.pack(pady=10, fill="x", padx=20)
-        self.tabview.pack(pady=10, padx=10, fill="both", expand=True)
-        self.textbox_log.pack(pady=(0, 10), padx=20, fill="x")
+        self.frame_top.pack(pady=(12, 8), fill="x", padx=16)
+        self.tabview.pack(pady=(0, 8), padx=16, fill="both", expand=True)
+        self.frame_log.pack(pady=(0, 12), padx=16, fill="x")
 
     @staticmethod
     def _parse_version(version_str):
@@ -275,15 +621,22 @@ class LMUApp(ctk.CTk):
                     v_remota = self._parse_version(version_remota)
                     v_local = self._parse_version(APP_VERSION)
                     if v_remota and v_remota > v_local:
-                        self.after(0, lambda v=version_remota, u=url_descarga: self.mostrar_aviso_actualizacion(v, u))
+                        self._safe_after(lambda v=version_remota, u=url_descarga: self.mostrar_aviso_actualizacion(v, u))
             except Exception as e:
                 self.log(f"[AVISO] Error buscando actualizaciones: {e}")
         threading.Thread(target=check, daemon=True).start()
 
+    def _safe_after(self, callback):
+        try:
+            if self.winfo_exists():
+                self.after(0, callback)
+        except Exception:
+            pass
+
     def mostrar_aviso_actualizacion(self, version_remota, url_descarga):
         res = ModernDialog(
             self,
-            "¡Actualización Disponible!",
+            "Actualización disponible",
             f"Estás usando la versión v{APP_VERSION} y la nueva v{version_remota} ya está disponible.\n\n¿Quieres abrir la página de descargas?",
             is_warning=False
         ).get_input()
@@ -296,20 +649,22 @@ class LMUApp(ctk.CTk):
 
     def log(self, mensaje):
         def actualizar_texto():
+            if not self.winfo_exists():
+                return
             self.textbox_log.configure(state="normal")
             self.textbox_log.insert("end", mensaje + "\n")
             self.textbox_log.see("end")
             self.textbox_log.configure(state="disabled")
-        self.after(0, actualizar_texto)
+        self._safe_after(actualizar_texto)
 
     def limpiar_texto(self, texto):
         return re.sub(r"[^\w\s\.-]", "", texto).strip().lower()
 
     def on_closing(self):
         if self.bot_is_running or getattr(self, "app_lo_silencio", False):
-            self.attributes("-alpha", 0.8)
+            self.attributes("-alpha", 0.85)
             self.title("Cerrando aplicación y restaurando configuraciones...")
-            self.log("Forzando apagado seguro. Restaurando notificaciones...")
+            self.log("Apagado seguro en curso. Restaurando notificaciones...")
             asyncio.run_coroutine_threadsafe(self.cierre_seguro(), self.loop)
         else:
             self.destroy()
@@ -333,90 +688,124 @@ class LMUApp(ctk.CTk):
         return normalizar_coche_texto(filename.replace(".svm", "").replace(".json", ""))
 
     def restaurar_pantalla_inicio(self):
-        self.btn_iniciar.configure(text="Conectar al Bot", fg_color="green", state="normal")
-        self.tabview.set("📥 Descargas")
-        for widget in self.frame_bot_pantalla.winfo_children():
-            widget.destroy()
-        texto_lbl = (
-            "Carpeta cargada correctamente.\n\nPulsa 'Conectar al Bot' para empezar."
-            if self.ruta_destino and os.path.exists(self.ruta_destino)
-            else "Selecciona tu carpeta y conecta para empezar..."
+        self._set_estado_bot("Desconectado", TEXT_MUTED)
+        self.btn_iniciar.configure(
+            text="Conectar al Bot",
+            fg_color=ACCENT_SUCCESS,
+            hover_color=ACCENT_SUCCESS_HOVER,
+            state="normal"
         )
-        color_lbl = "#2ecc71" if self.ruta_destino and os.path.exists(self.ruta_destino) else "gray"
-        self.label_info = ctk.CTkLabel(self.frame_bot_pantalla, text=texto_lbl, text_color=color_lbl, font=("Arial", 14))
-        self.label_info.pack(pady=40)
+        self.tabview.set("Descargas")
+        self._mostrar_estado_inicial_descargas()
 
     def cargar_ruta_guardada(self):
         if os.path.exists(CONFIG_FILE):
-            with open(CONFIG_FILE, "r") as f:
-                config = json.load(f)
+            try:
+                with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                    config = json.load(f)
                 if "ruta_setups" in config and os.path.exists(config["ruta_setups"]):
                     self.ruta_destino = config["ruta_setups"]
-                    self.label_ruta.configure(text=".../" + "/".join(self.ruta_destino.replace("\\", "/").split("/")[-4:]))
-                    self.label_info.configure(
-                        text="Carpeta cargada correctamente.\n\nPulsa 'Conectar al Bot' para empezar.",
-                        text_color="#2ecc71"
+                    self.label_ruta.configure(
+                        text=".../" + "/".join(self.ruta_destino.replace("\\", "/").split("/")[-4:]),
+                        text_color=TEXT_PRIMARY
                     )
-                    self.log("Ruta cargada. Ve al Gestor para ver tus setups.")
+                    self._mostrar_estado_inicial_descargas()
+                    self.log("Ruta cargada. Escaneando setups en segundo plano...")
                     self.actualizar_lista_circuitos()
+            except Exception:
+                pass
 
     def seleccionar_carpeta(self):
         ruta_base = filedialog.askdirectory(title="Selecciona la raíz de Le Mans Ultimate")
         if ruta_base:
             ruta_final = ruta_base if "UserData" in ruta_base else os.path.join(ruta_base, "UserData", "player", "Settings")
             if not os.path.exists(ruta_final):
-                self.log(f"⚠️ Atención: La carpeta {ruta_final} no existe en este directorio.")
+                self.log(f"[AVISO] La carpeta {ruta_final} no existe en este directorio.")
                 return
             self.ruta_destino = ruta_final
-            self.label_ruta.configure(text=".../" + "/".join(self.ruta_destino.replace("\\", "/").split("/")[-4:]))
-            self.label_info.configure(
-                text="Carpeta cargada correctamente.\n\nPulsa 'Conectar al Bot' para empezar.",
-                text_color="#2ecc71"
+            self.label_ruta.configure(
+                text=".../" + "/".join(self.ruta_destino.replace("\\", "/").split("/")[-4:]),
+                text_color=TEXT_PRIMARY
             )
-            with open(CONFIG_FILE, "w") as f:
+            self._mostrar_estado_inicial_descargas()
+            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump({"ruta_setups": ruta_final}, f)
-            self.log("Ruta configurada. Ve al Gestor para ver tus setups.")
+            self.log("Ruta configurada. Cargando lista de setups...")
             self.actualizar_lista_circuitos()
 
     def actualizar_lista_circuitos(self):
         if not self.ruta_destino or not os.path.exists(self.ruta_destino):
             return
-        meta_file = os.path.join(self.ruta_destino, "lmu_setups_db.json")
-        self.meta_db = {}
-        if os.path.exists(meta_file):
+        self._scan_gen += 1
+        scan_id = self._scan_gen
+        ruta_destino = self.ruta_destino
+
+        def escanear():
+            meta_file = os.path.join(ruta_destino, "lmu_setups_db.json")
+            meta_db = {}
+            if os.path.exists(meta_file):
+                try:
+                    with open(meta_file, "r", encoding="utf-8") as f:
+                        meta_db = json.load(f)
+                except Exception:
+                    pass
+            cache = []
             try:
-                with open(meta_file, "r", encoding="utf-8") as f:
-                    self.meta_db = json.load(f)
+                carpetas = [
+                    d for d in os.listdir(ruta_destino)
+                    if os.path.isdir(os.path.join(ruta_destino, d)) and "sala de exposici" not in d.lower()
+                ]
             except Exception:
-                pass
-        self.setups_cache = []
-        carpetas = [
-            d for d in os.listdir(self.ruta_destino)
-            if os.path.isdir(os.path.join(self.ruta_destino, d)) and "sala de exposici" not in d.lower()
-        ]
-        for c in carpetas:
-            ruta_c = os.path.join(self.ruta_destino, c)
-            for arch in [f for f in os.listdir(ruta_c) if os.path.isfile(os.path.join(ruta_c, f)) and f.endswith((".json", ".svm"))]:
-                meta = self.meta_db.get(arch, {})
-                coche_bd = meta.get("coche")
-                self.setups_cache.append({
-                    "archivo": arch,
-                    "ruta": os.path.join(ruta_c, arch),
-                    "circuito": c,
-                    "coche": normalizar_coche_texto(coche_bd) if coche_bd else self.extraer_coche_fallback(arch),
-                    "creador": meta.get("creador") or extraer_creador_fallback(arch)
-                })
-        if not hasattr(self, "filtros_inicializados"):
-            self.combo_circuitos.set("Todos los circuitos")
-            self.combo_coches.set("Todos los coches")
-            self.combo_creadores.set("Todos los creadores")
-            self.filtros_inicializados = True
-        self.aplicar_filtros_dinamicos()
+                carpetas = []
+            for c in carpetas:
+                ruta_c = os.path.join(ruta_destino, c)
+                try:
+                    archivos = [
+                        f for f in os.listdir(ruta_c)
+                        if os.path.isfile(os.path.join(ruta_c, f)) and f.endswith((".json", ".svm"))
+                    ]
+                except Exception:
+                    continue
+                for arch in archivos:
+                    meta = meta_db.get(arch, {})
+                    coche_bd = meta.get("coche")
+                    cache.append({
+                        "archivo": arch,
+                        "ruta": os.path.join(ruta_c, arch),
+                        "circuito": c,
+                        "coche": normalizar_coche_texto(coche_bd) if coche_bd else self.extraer_coche_fallback(arch),
+                        "creador": meta.get("creador") or extraer_creador_fallback(arch)
+                    })
+
+            def aplicar():
+                if scan_id != self._scan_gen:
+                    return
+                self.meta_db = meta_db
+                self.setups_cache = cache
+                if not hasattr(self, "filtros_inicializados"):
+                    self.combo_circuitos.set("Todos los circuitos")
+                    self.combo_coches.set("Todos los coches")
+                    self.combo_creadores.set("Todos los creadores")
+                    self.filtros_inicializados = True
+                self.aplicar_filtros_dinamicos()
+
+            self._safe_after(aplicar)
+
+        threading.Thread(target=escanear, daemon=True).start()
+
+    def _on_search_change(self, event=None):
+        if self._search_after_id is not None:
+            self.after_cancel(self._search_after_id)
+        self._search_after_id = self.after(150, self.aplicar_filtros_dinamicos)
 
     def aplicar_filtros_dinamicos(self, event=None):
         if not hasattr(self, "setups_cache"):
             return
-        sel_circ, sel_coche, sel_creador = self.combo_circuitos.get(), self.combo_coches.get(), self.combo_creadores.get()
+        sel_circ = self.combo_circuitos.get()
+        sel_coche = self.combo_coches.get()
+        sel_creador = self.combo_creadores.get()
+        termino = self.entry_buscar.get().strip().lower() if hasattr(self, "entry_buscar") else ""
+
         circ_val, coche_val, creador_val, a_mostrar = set(), set(), set(), []
         for s in self.setups_cache:
             m_circ = sel_circ == "Todos los circuitos" or s["circuito"] == sel_circ
@@ -429,7 +818,13 @@ class LMUApp(ctk.CTk):
             if m_circ and m_coche:
                 creador_val.add(s["creador"])
             if m_circ and m_coche and m_cre:
-                a_mostrar.append(s)
+                if not termino or (
+                    termino in s["archivo"].lower()
+                    or termino in s["coche"].lower()
+                    or termino in s["creador"].lower()
+                    or termino in s["circuito"].lower()
+                ):
+                    a_mostrar.append(s)
 
         l_circ = ["Todos los circuitos"] + sorted(list(circ_val))
         l_co = ["Todos los coches"] + sorted(list(coche_val))
@@ -444,21 +839,73 @@ class LMUApp(ctk.CTk):
         if sel_creador not in l_cr:
             self.combo_creadores.set("Todos los creadores")
 
+        self._render_gen += 1
+        render_id = self._render_gen
+
         for w in self.frame_lista_setups.winfo_children():
             w.destroy()
         self.checkboxes_setups.clear()
-        self.btn_seleccionar_todos.configure(text="☑️ Marcar")
+        self.btn_seleccionar_todos.configure(text="Marcar todos")
+        self.lbl_conteo_setups.configure(text=f"{len(a_mostrar)} de {len(self.setups_cache)} setups")
+        self.verificar_seleccion()
+        self.frame_lista_setups.scroll_to_top()
 
         if not a_mostrar:
-            ctk.CTkLabel(self.frame_lista_setups, text="No hay setups que coincidan con los filtros.", text_color="gray").pack(pady=20)
+            ctk.CTkLabel(
+                self.frame_lista_setups,
+                text="No hay setups que coincidan con los filtros.",
+                font=ui_font(13),
+                text_color=TEXT_MUTED
+            ).pack(pady=40)
             return
-        a_mostrar.sort(key=lambda x: x["archivo"])
-        for s in a_mostrar:
-            texto_chk = f"[{s['circuito']}] {s['archivo']}" if self.combo_circuitos.get() == "Todos los circuitos" else s["archivo"]
-            chk = ctk.CTkCheckBox(self.frame_lista_setups, text=texto_chk, font=("Arial", 13), command=self.verificar_seleccion)
-            chk.pack(anchor="w", pady=6, padx=10)
-            self.checkboxes_setups.append((chk, s["ruta"], s["coche"]))
-        self.verificar_seleccion()
+
+        a_mostrar.sort(key=lambda x: x["archivo"].lower())
+        mostrar_circuito = self.combo_circuitos.get() == "Todos los circuitos"
+        batch_size = 25
+
+        def render_batch(idx=0):
+            if render_id != self._render_gen or not self.frame_lista_setups.winfo_exists():
+                return
+            fin = min(idx + batch_size, len(a_mostrar))
+            for s in a_mostrar[idx:fin]:
+                fila = ctk.CTkFrame(
+                    self.frame_lista_setups,
+                    fg_color=BG_SURFACE,
+                    corner_radius=8,
+                    border_width=1,
+                    border_color=BORDER_SUBTLE
+                )
+                fila.pack(fill="x", pady=2, padx=4)
+
+                chk = ctk.CTkCheckBox(
+                    fila,
+                    text=s["archivo"],
+                    font=ui_font(12, "bold"),
+                    text_color=TEXT_PRIMARY,
+                    fg_color=ACCENT_PRIMARY,
+                    hover_color=ACCENT_PRIMARY_HOVER,
+                    command=self.verificar_seleccion
+                )
+                chk.pack(side="left", padx=(10, 8), pady=6)
+
+                meta_txt = f"{s['circuito']}  |  {s['coche']}  |  {s['creador']}" if mostrar_circuito else f"{s['coche']}  |  {s['creador']}"
+                ctk.CTkLabel(
+                    fila,
+                    text=meta_txt,
+                    font=ui_font(11),
+                    text_color=TEXT_SECONDARY,
+                    fg_color=BG_SURFACE_ALT,
+                    corner_radius=6,
+                    padx=8,
+                    pady=2
+                ).pack(side="right", padx=10, pady=6)
+
+                self.checkboxes_setups.append((chk, s["ruta"], s["coche"]))
+
+            if fin < len(a_mostrar):
+                self.after(1, lambda: render_batch(fin))
+
+        render_batch(0)
 
     def toggle_seleccionar_todos(self):
         if not self.checkboxes_setups:
@@ -466,33 +913,44 @@ class LMUApp(ctk.CTk):
         todos_marcados = all(chk.get() == 1 for chk, _, _ in self.checkboxes_setups)
         for chk, _, _ in self.checkboxes_setups:
             chk.deselect() if todos_marcados else chk.select()
-        self.btn_seleccionar_todos.configure(text="☑️ Marcar" if todos_marcados else "🔳 Desmarcar")
+        self.btn_seleccionar_todos.configure(text="Marcar todos" if todos_marcados else "Desmarcar todos")
         self.verificar_seleccion()
 
     def eliminar_setups(self):
+        a_eliminar = [ruta_archivo for chk, ruta_archivo, _ in self.checkboxes_setups if chk.get() == 1]
+        if not a_eliminar:
+            return
+        if not ModernDialog(
+            self,
+            "Eliminar setups",
+            f"Se eliminarán {len(a_eliminar)} setup(s) de tu disco.\n\n¿Deseas continuar?",
+            is_warning=True
+        ).get_input():
+            return
         eliminados = 0
-        for chk, ruta_archivo, _ in self.checkboxes_setups:
-            if chk.get() == 1:
-                try:
-                    os.remove(ruta_archivo)
-                    eliminados += 1
-                except Exception:
-                    pass
+        for ruta_archivo in a_eliminar:
+            try:
+                os.remove(ruta_archivo)
+                eliminados += 1
+            except Exception:
+                pass
         if eliminados > 0:
-            self.log(f"🗑️ Se han eliminado {eliminados} setups.")
+            self.log(f"[OK] Se han eliminado {eliminados} setups.")
             self.actualizar_lista_circuitos()
 
     def toggle_bot(self):
         if not self.ruta_destino:
-            self.log("¡Error! Selecciona la carpeta LMU primero.")
+            self.log("[ERROR] Selecciona la carpeta LMU primero.")
             return
-        self.tabview.set("📥 Descargas")
+        self.tabview.set("Descargas")
         if not self.bot_is_running:
-            self.log("Conectando al servidor...")
+            self.log("Conectando al servidor de Telegram...")
+            self._set_estado_bot("Conectando...", ACCENT_WARNING)
             self.btn_iniciar.configure(state="disabled")
             asyncio.run_coroutine_threadsafe(self.conectar_telegram(), self.loop)
         else:
             self.log("Desconectando...")
+            self._set_estado_bot("Desconectando...", ACCENT_WARNING)
             self.btn_iniciar.configure(state="disabled")
             asyncio.run_coroutine_threadsafe(self.desconectar_telegram(), self.loop)
 
@@ -515,10 +973,11 @@ class LMUApp(ctk.CTk):
             await self.iniciar_escucha()
 
     def mostrar_ui_telefono(self):
-        self.label_login.pack(pady=(10, 5))
-        self.frame_login.pack(pady=5, padx=20, fill="x", after=self.frame_top)
-        self.entry_phone.pack(pady=5)
-        self.btn_phone.pack(pady=5)
+        self._set_estado_bot("Requiere login", ACCENT_WARNING)
+        self.frame_login.pack(pady=(0, 8), padx=16, fill="x", after=self.frame_top)
+        self.label_login.pack(side="left", padx=(14, 10), pady=10)
+        self.entry_phone.pack(side="left", padx=6, pady=10)
+        self.btn_phone.pack(side="left", padx=6, pady=10)
 
     def pedir_codigo(self):
         t = self.entry_phone.get().strip()
@@ -532,13 +991,13 @@ class LMUApp(ctk.CTk):
             await self.client.send_code_request(telefono)
             self.after(0, self.mostrar_ui_codigo)
         except Exception as e:
-            self.log(f"Error: {e}")
+            self.log(f"[ERROR] {e}")
             self.after(0, lambda: self.btn_phone.configure(state="normal"))
 
     def mostrar_ui_codigo(self):
         self.entry_phone.configure(state="disabled")
-        self.entry_code.pack(pady=5)
-        self.btn_code.pack(pady=5)
+        self.entry_code.pack(side="left", padx=6, pady=10)
+        self.btn_code.pack(side="left", padx=(6, 14), pady=10)
 
     def enviar_codigo(self):
         c, t = self.entry_code.get().strip(), self.entry_phone.get().strip()
@@ -553,7 +1012,7 @@ class LMUApp(ctk.CTk):
             self.after(0, self.frame_login.pack_forget)
             await self.iniciar_escucha()
         except Exception as e:
-            self.log(f"Código incorrecto: {e}")
+            self.log(f"[ERROR] Código incorrecto: {e}")
             self.after(0, lambda: self.btn_code.configure(state="normal"))
 
     async def iniciar_escucha(self):
@@ -561,7 +1020,13 @@ class LMUApp(ctk.CTk):
         self.ultimo_texto_menu = None
         self.descarga_en_curso = False
         self.subcarpeta_circuito = ""
-        self.after(0, lambda: self.btn_iniciar.configure(text="Desconectar", fg_color="red", state="normal"))
+        self.after(0, lambda: self._set_estado_bot("Conectado", ACCENT_SUCCESS))
+        self.after(0, lambda: self.btn_iniciar.configure(
+            text="Desconectar",
+            fg_color=ACCENT_DANGER,
+            hover_color=ACCENT_DANGER_HOVER,
+            state="normal"
+        ))
         await asyncio.sleep(2)
 
         try:
@@ -676,14 +1141,28 @@ class LMUApp(ctk.CTk):
                 if descarga_omitida:
                     for widget in self.frame_bot_pantalla.winfo_children():
                         widget.destroy()
-                    ctk.CTkLabel(
+                    card_skip = ctk.CTkFrame(
                         self.frame_bot_pantalla,
-                        text=f"⏭️ Descarga Omitida\n\nYa tienes los setups de {creador_detectado}{info_version}\n\nCircuito: {self.subcarpeta_circuito or 'Settings'}",
-                        font=("Arial", 18, "bold"),
-                        text_color="#e67e22"
-                    ).pack(pady=(60, 20))
-                    frame_nav = ctk.CTkFrame(self.frame_bot_pantalla, fg_color="transparent")
-                    frame_nav.pack(pady=30)
+                        fg_color=BG_SURFACE,
+                        corner_radius=12,
+                        border_width=1,
+                        border_color=BORDER_SUBTLE
+                    )
+                    card_skip.pack(pady=40, padx=40, fill="x")
+                    ctk.CTkLabel(
+                        card_skip,
+                        text=f"Descarga omitida - {creador_detectado}{info_version}",
+                        font=ui_font(17, "bold"),
+                        text_color=ACCENT_WARNING
+                    ).pack(pady=(24, 8))
+                    ctk.CTkLabel(
+                        card_skip,
+                        text=f"Ya tienes los setups actualizados en /{self.subcarpeta_circuito or 'Settings'}",
+                        font=ui_font(13),
+                        text_color=TEXT_SECONDARY
+                    ).pack(pady=(0, 20))
+                    frame_nav = ctk.CTkFrame(card_skip, fg_color="transparent")
+                    frame_nav.pack(pady=(0, 22))
                     for fila in botones_telegram:
                         for boton_tl in fila:
                             if "back" in boton_tl.text.lower() or "main menu" in boton_tl.text.lower():
@@ -693,7 +1172,17 @@ class LMUApp(ctk.CTk):
                                         await asyncio.sleep(1.0)
                                         await btn.click()
                                     return lambda: asyncio.run_coroutine_threadsafe(click_seguro(), self.loop)
-                                ctk.CTkButton(frame_nav, text=boton_tl.text, command=crear_comando(), width=150, height=40, fg_color="#4a4a4a").pack(side="left", padx=10)
+                                ctk.CTkButton(
+                                    frame_nav,
+                                    text=boton_tl.text,
+                                    command=crear_comando(),
+                                    width=155,
+                                    height=36,
+                                    corner_radius=8,
+                                    fg_color=BTN_NEUTRAL,
+                                    hover_color=BTN_NEUTRAL_HOVER,
+                                    font=ui_font(12, "bold")
+                                ).pack(side="left", padx=8)
                     return
 
                 if botones_a_descargar and archivos_antiguos:
@@ -703,29 +1192,44 @@ class LMUApp(ctk.CTk):
                         f"Se han encontrado {len(archivos_antiguos)} setups antiguos de {creador_detectado}.\n\n¿Deseas eliminarlos antes de descargar la nueva versión {info_version.strip()}?",
                         is_warning=True
                     ).get_input():
-                        for arch in archivos_antiguos:
+                        for ruta_vieja in archivos_antiguos:
                             try:
-                                os.remove(arch)
+                                os.remove(ruta_vieja)
                             except Exception:
                                 pass
-                        self.log(f"🗑️ Se han eliminado {len(archivos_antiguos)} setups antiguos.")
-                        self.actualizar_lista_circuitos()
+                        self.log(f"[OK] Eliminados {len(archivos_antiguos)} setups antiguos.")
 
                 if botones_a_descargar:
                     for widget in self.frame_bot_pantalla.winfo_children():
                         widget.destroy()
-                    lbl_descargando = ctk.CTkLabel(
+                    card_dl = ctk.CTkFrame(
                         self.frame_bot_pantalla,
-                        text=f"📥 Descargando {len(botones_a_descargar)} setups de {creador_detectado}{info_version}\n\nCircuito: {self.subcarpeta_circuito or 'Settings'}",
-                        font=("Arial", 18, "bold"),
-                        text_color="#3498db"
+                        fg_color=BG_SURFACE,
+                        corner_radius=12,
+                        border_width=1,
+                        border_color=BORDER_SUBTLE
                     )
-                    lbl_descargando.pack(pady=(60, 10))
-                    self.progressbar = ctk.CTkProgressBar(self.frame_bot_pantalla, width=400, height=15)
-                    self.progressbar.pack(pady=20)
+                    card_dl.pack(pady=40, padx=40, fill="x")
+
+                    lbl_descargando = ctk.CTkLabel(
+                        card_dl,
+                        text=f"Descargando {len(botones_a_descargar)} setups de {creador_detectado}{info_version}\n\nCircuito: {self.subcarpeta_circuito or 'Settings'}",
+                        font=ui_font(16, "bold"),
+                        text_color=ACCENT_INFO
+                    )
+                    lbl_descargando.pack(pady=(26, 14), padx=20)
+                    self.progressbar = ctk.CTkProgressBar(
+                        card_dl,
+                        width=420,
+                        height=12,
+                        corner_radius=6,
+                        fg_color=BG_INPUT,
+                        progress_color=ACCENT_PRIMARY
+                    )
+                    self.progressbar.pack(pady=10)
                     self.progressbar.set(0)
-                    frame_nav = ctk.CTkFrame(self.frame_bot_pantalla, fg_color="transparent")
-                    frame_nav.pack(pady=30)
+                    frame_nav = ctk.CTkFrame(card_dl, fg_color="transparent")
+                    frame_nav.pack(pady=(16, 24))
                     for fila in botones_telegram:
                         for boton_tl in fila:
                             if "back" in boton_tl.text.lower() or "main menu" in boton_tl.text.lower():
@@ -737,7 +1241,17 @@ class LMUApp(ctk.CTk):
                                         await asyncio.sleep(1.0)
                                         await btn.click()
                                     return lambda: asyncio.run_coroutine_threadsafe(click_seguro(), self.loop)
-                                ctk.CTkButton(frame_nav, text=boton_tl.text, command=crear_comando(), width=150, height=40, fg_color="#4a4a4a").pack(side="left", padx=10)
+                                ctk.CTkButton(
+                                    frame_nav,
+                                    text=boton_tl.text,
+                                    command=crear_comando(),
+                                    width=155,
+                                    height=36,
+                                    corner_radius=8,
+                                    fg_color=BTN_NEUTRAL,
+                                    hover_color=BTN_NEUTRAL_HOVER,
+                                    font=ui_font(12, "bold")
+                                ).pack(side="left", padx=8)
                     self.log(f"Descarga masiva iniciada en /{self.subcarpeta_circuito or 'Settings'}.")
 
                     async def auto_descarga():
@@ -748,13 +1262,16 @@ class LMUApp(ctk.CTk):
                                 await btn.click()
                                 await asyncio.sleep(3.5)
                                 self.after(0, lambda v=i / total: self.progressbar.set(v))
-                            self.log("✓ Lote completado con éxito.")
+                            self.log("[OK] Lote completado con éxito.")
                             self.after(0, self.actualizar_lista_circuitos)
                             self.after(
                                 0,
-                                lambda: lbl_descargando.configure(
-                                    text=f"✅ ¡Descarga completada!\n\nSe han guardado {len(botones_a_descargar)} setups de {creador_detectado}{info_version}",
-                                    text_color="#2ecc71"
+                                lambda: (
+                                    self.progressbar.configure(progress_color=ACCENT_SUCCESS),
+                                    lbl_descargando.configure(
+                                        text=f"Descarga completada\n\nSe han guardado {len(botones_a_descargar)} setups de {creador_detectado}{info_version}",
+                                        text_color=ACCENT_SUCCESS
+                                    )
                                 )
                             )
                         finally:
@@ -773,27 +1290,57 @@ class LMUApp(ctk.CTk):
 
         for widget in self.frame_bot_pantalla.winfo_children():
             widget.destroy()
+        self.frame_bot_pantalla.scroll_to_top()
+
         if "setups by" not in texto_limpio:
             self.ultimo_texto_menu = None
         texto_mostrar = texto_mensaje.replace("**", "").replace("__", "").strip()
+
+        menu_card = ctk.CTkFrame(
+            self.frame_bot_pantalla,
+            fg_color=BG_SURFACE,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
+        menu_card.pack(pady=12, padx=16, fill="x")
+
         match_step = re.search(r"(?i)step\s+(\d+)/(\d+)", texto_mostrar)
         if match_step:
             paso_actual, paso_total = int(match_step.group(1)), int(match_step.group(2))
             texto_mostrar = re.sub(r"(?i)step\s+\d+/\d+\.?\s*", "", texto_mostrar).strip()
             ctk.CTkLabel(
-                self.frame_bot_pantalla,
-                text=f"📍 Paso {paso_actual} de {paso_total}",
-                font=("Arial", 16, "bold"),
-                text_color="#f39c12"
-            ).pack(pady=(15, 5))
-            prog_nav = ctk.CTkProgressBar(self.frame_bot_pantalla, width=250, height=8, progress_color="#f39c12")
-            prog_nav.pack(pady=(0, 15))
+                menu_card,
+                text=f"PASO {paso_actual} DE {paso_total}",
+                font=ui_font(12, "bold"),
+                text_color=ACCENT_WARNING
+            ).pack(pady=(18, 6))
+            prog_nav = ctk.CTkProgressBar(
+                menu_card,
+                width=280,
+                height=8,
+                corner_radius=4,
+                fg_color=BG_INPUT,
+                progress_color=ACCENT_WARNING
+            )
+            prog_nav.pack(pady=(0, 12))
             prog_nav.set(paso_actual / paso_total)
+
         if texto_mostrar:
-            ctk.CTkLabel(self.frame_bot_pantalla, text=texto_mostrar, justify="center", wraplength=500, font=("Arial", 15)).pack(pady=(5, 25))
+            ctk.CTkLabel(
+                menu_card,
+                text=texto_mostrar,
+                justify="center",
+                wraplength=620,
+                font=ui_font(14, "bold"),
+                text_color=TEXT_PRIMARY
+            ).pack(pady=(14, 18), padx=20)
+
         if botones_telegram:
+            btns_wrap = ctk.CTkFrame(menu_card, fg_color="transparent")
+            btns_wrap.pack(pady=(0, 20), padx=16)
             for fila in botones_telegram:
-                frame_fila = ctk.CTkFrame(self.frame_bot_pantalla, fg_color="transparent")
+                frame_fila = ctk.CTkFrame(btns_wrap, fg_color="transparent")
                 frame_fila.pack(pady=4)
                 for boton_tl in fila:
                     es_nav = "back" in boton_tl.text.lower() or "main menu" in boton_tl.text.lower()
@@ -808,16 +1355,18 @@ class LMUApp(ctk.CTk):
                             await btn.click()
                         return lambda: asyncio.run_coroutine_threadsafe(click_seguro(), self.loop)
 
-                    btn_color, btn_hover = ("#4a4a4a", "#333333") if es_nav else ("#1f538d", "#14375e")
+                    btn_color, btn_hover = (BTN_NEUTRAL, BTN_NEUTRAL_HOVER) if es_nav else (ACCENT_PRIMARY, ACCENT_PRIMARY_HOVER)
                     ctk.CTkButton(
                         frame_fila,
                         text=boton_tl.text,
                         command=crear_comando(),
-                        width=220,
-                        height=40,
+                        width=225,
+                        height=38,
+                        corner_radius=8,
                         fg_color=btn_color,
                         hover_color=btn_hover,
-                        font=("Arial", 13, "bold")
+                        text_color=TEXT_PRIMARY,
+                        font=ui_font(13, "bold")
                     ).pack(side="left", padx=6)
 
     async def handler_mensajes(self, event):
@@ -852,7 +1401,7 @@ class LMUApp(ctk.CTk):
                 with open(meta_file, "w", encoding="utf-8") as f:
                     json.dump(db, f, indent=4)
             if not getattr(self, "descarga_en_curso", False):
-                self.log(f"✓ {nombre} guardado en /{carpeta_final or 'Settings'}.")
+                self.log(f"[OK] {nombre} guardado en /{carpeta_final or 'Settings'}.")
                 self.after(0, self.actualizar_lista_circuitos)
             return
         self.after(

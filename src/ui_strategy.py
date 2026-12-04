@@ -1,5 +1,28 @@
 import customtkinter as ctk
-from ui_widgets import ToolTip, CTkSpinbox
+from ui_widgets import (
+    BG_APP,
+    BG_SURFACE,
+    BG_SURFACE_ALT,
+    BG_INPUT,
+    BORDER_SUBTLE,
+    BORDER_ACCENT,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
+    TEXT_MUTED,
+    ACCENT_PRIMARY,
+    ACCENT_PRIMARY_HOVER,
+    ACCENT_RACING,
+    ACCENT_RACING_HOVER,
+    ACCENT_DANGER,
+    ACCENT_INFO,
+    ACCENT_WARNING,
+    BTN_NEUTRAL,
+    BTN_NEUTRAL_HOVER,
+    CTkSpinbox,
+    SmoothScrollableFrame,
+    ToolTip,
+    ui_font,
+)
 
 
 class StrategyTab(ctk.CTkFrame):
@@ -12,112 +35,143 @@ class StrategyTab(ctk.CTkFrame):
 
     def _construir_ui(self):
         # Barra compacta para plegar/desplegar parámetros (oculta inicialmente)
-        self.bar_collapsed = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=8)
+        self.bar_collapsed = ctk.CTkFrame(
+            self,
+            fg_color=BG_SURFACE,
+            corner_radius=10,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
         self.lbl_collapsed_info = ctk.CTkLabel(
             self.bar_collapsed,
             text="Parámetros ocultos",
-            font=("Arial", 12, "bold"),
-            text_color="#aaaaaa"
+            font=ui_font(12, "bold"),
+            text_color=TEXT_SECONDARY
         )
-        self.lbl_collapsed_info.pack(side="left", padx=12, pady=6)
+        self.lbl_collapsed_info.pack(side="left", padx=14, pady=8)
 
         ctk.CTkButton(
             self.bar_collapsed,
-            text="▼ Editar parámetros",
-            font=("Arial", 12, "bold"),
-            width=150,
-            height=28,
-            fg_color="#1f538d",
-            hover_color="#14375e",
+            text="Editar parámetros",
+            font=ui_font(12, "bold"),
+            width=145,
+            height=30,
+            corner_radius=8,
+            fg_color=ACCENT_PRIMARY,
+            hover_color=ACCENT_PRIMARY_HOVER,
             command=self.mostrar_formulario
-        ).pack(side="right", padx=(6, 10), pady=6)
+        ).pack(side="right", padx=(6, 12), pady=7)
 
         ctk.CTkButton(
             self.bar_collapsed,
-            text="↺ Resetear",
-            font=("Arial", 12, "bold"),
+            text="Resetear",
+            font=ui_font(12, "bold"),
             width=95,
-            height=28,
-            fg_color="#4a4a4a",
-            hover_color="#333333",
+            height=30,
+            corner_radius=8,
+            fg_color=BTN_NEUTRAL,
+            hover_color=BTN_NEUTRAL_HOVER,
+            text_color=TEXT_PRIMARY,
             command=self.resetear_estrategia
-        ).pack(side="right", padx=4, pady=6)
+        ).pack(side="right", padx=4, pady=7)
 
         # Formulario principal de parámetros
-        self.form_frame = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=8)
-        self.form_frame.pack(pady=8, padx=10, fill="x")
+        self.form_frame = ctk.CTkFrame(
+            self,
+            fg_color=BG_SURFACE,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
+        self.form_frame.pack(pady=(6, 8), padx=8, fill="x")
+        self.form_frame.grid_columnconfigure(1, weight=1)
+        self.form_frame.grid_columnconfigure(3, weight=1)
+
+        opt_style = {
+            "fg_color": BG_INPUT,
+            "button_color": BORDER_ACCENT,
+            "button_hover_color": BTN_NEUTRAL_HOVER,
+            "dropdown_fg_color": BG_SURFACE_ALT,
+            "dropdown_hover_color": ACCENT_PRIMARY,
+            "text_color": TEXT_PRIMARY,
+            "font": ui_font(12),
+            "corner_radius": 8,
+            "height": 30,
+        }
 
         # Fila 0: Clase y Circuito
-        ctk.CTkLabel(self.form_frame, text="Clase:", font=("Arial", 12, "bold")).grid(row=0, column=0, padx=8, pady=6, sticky="e")
+        ctk.CTkLabel(self.form_frame, text="Clase:", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=0, column=0, padx=(14, 8), pady=(12, 6), sticky="e")
         self.combo_clase_est = ctk.CTkOptionMenu(
             self.form_frame,
             values=["Hypercar / LMGT3", "LMP2 / LMP3 / GTE"],
             command=self.actualizar_ui_clase,
-            width=165
+            width=185,
+            **opt_style
         )
         self.combo_clase_est.set("Hypercar / LMGT3")
-        self.combo_clase_est.grid(row=0, column=1, padx=8, pady=6, sticky="w")
+        self.combo_clase_est.grid(row=0, column=1, padx=8, pady=(12, 6), sticky="w")
 
-        ctk.CTkLabel(self.form_frame, text="Circuito:", font=("Arial", 12, "bold")).grid(row=0, column=2, padx=8, pady=6, sticky="e")
+        ctk.CTkLabel(self.form_frame, text="Circuito:", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=0, column=2, padx=(14, 8), pady=(12, 6), sticky="e")
         lista_circuitos = list(self.pit_times.keys())
         self.combo_circuito_est = ctk.CTkOptionMenu(
             self.form_frame,
             values=lista_circuitos,
             command=self.actualizar_pit_por_circuito,
-            width=175
+            width=195,
+            **opt_style
         )
         self.combo_circuito_est.set(lista_circuitos[0])
-        self.combo_circuito_est.grid(row=0, column=3, padx=8, pady=6, sticky="w")
+        self.combo_circuito_est.grid(row=0, column=3, padx=(8, 14), pady=(12, 6), sticky="w")
 
         # Fila 1: Duración Carrera y Tiempo Vuelta
-        ctk.CTkLabel(self.form_frame, text="Duración Carrera:", font=("Arial", 12, "bold")).grid(row=1, column=0, padx=8, pady=6, sticky="e")
+        ctk.CTkLabel(self.form_frame, text="Duración Carrera:", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=1, column=0, padx=(14, 8), pady=6, sticky="e")
         dur_frame = ctk.CTkFrame(self.form_frame, fg_color="transparent")
         dur_frame.grid(row=1, column=1, padx=8, pady=6, sticky="w")
         self.inp_dur_hrs = CTkSpinbox(dur_frame, width=72, step_size=1, min_val=0, max_val=24, default=1)
         self.inp_dur_hrs.pack(side="left", padx=(0, 4))
-        ctk.CTkLabel(dur_frame, text="h", text_color="gray").pack(side="left", padx=(0, 8))
+        ctk.CTkLabel(dur_frame, text="h", text_color=TEXT_MUTED, font=ui_font(12, "bold")).pack(side="left", padx=(0, 8))
         self.inp_dur_mins = CTkSpinbox(dur_frame, width=72, step_size=5, min_val=0, max_val=59, default=0)
         self.inp_dur_mins.pack(side="left", padx=(0, 4))
-        ctk.CTkLabel(dur_frame, text="m", text_color="gray").pack(side="left")
+        ctk.CTkLabel(dur_frame, text="m", text_color=TEXT_MUTED, font=ui_font(12, "bold")).pack(side="left")
 
-        ctk.CTkLabel(self.form_frame, text="Tiempo Vuelta:", font=("Arial", 12, "bold")).grid(row=1, column=2, padx=8, pady=6, sticky="e")
+        ctk.CTkLabel(self.form_frame, text="Tiempo Vuelta:", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=1, column=2, padx=(14, 8), pady=6, sticky="e")
         lap_frame = ctk.CTkFrame(self.form_frame, fg_color="transparent")
-        lap_frame.grid(row=1, column=3, padx=8, pady=6, sticky="w")
+        lap_frame.grid(row=1, column=3, padx=(8, 14), pady=6, sticky="w")
         self.inp_lap_min = CTkSpinbox(lap_frame, width=64, step_size=1, min_val=0, max_val=15, default=1)
         self.inp_lap_min.pack(side="left", padx=(0, 3))
-        ctk.CTkLabel(lap_frame, text="m", text_color="gray").pack(side="left", padx=(0, 5))
+        ctk.CTkLabel(lap_frame, text="m", text_color=TEXT_MUTED, font=ui_font(12, "bold")).pack(side="left", padx=(0, 5))
         self.inp_lap_sec = CTkSpinbox(lap_frame, width=64, step_size=1, min_val=0, max_val=59, default=45)
         self.inp_lap_sec.pack(side="left", padx=(0, 3))
-        ctk.CTkLabel(lap_frame, text="s", text_color="gray").pack(side="left", padx=(0, 5))
+        ctk.CTkLabel(lap_frame, text="s", text_color=TEXT_MUTED, font=ui_font(12, "bold")).pack(side="left", padx=(0, 5))
         self.inp_lap_ms = CTkSpinbox(lap_frame, width=72, step_size=50, min_val=0, max_val=999, default=0)
         self.inp_lap_ms.pack(side="left", padx=(0, 3))
-        ctk.CTkLabel(lap_frame, text="ms", text_color="gray").pack(side="left")
+        ctk.CTkLabel(lap_frame, text="ms", text_color=TEXT_MUTED, font=ui_font(12, "bold")).pack(side="left")
 
         # Fila 2: Consumos
-        ctk.CTkLabel(self.form_frame, text="Gasolina/Vuelta (L):", font=("Arial", 12, "bold")).grid(row=2, column=0, padx=8, pady=6, sticky="e")
-        self.inp_gas = CTkSpinbox(self.form_frame, width=140, step_size=0.1, min_val=0, max_val=50, default=3.0, decimals=2)
+        ctk.CTkLabel(self.form_frame, text="Gasolina/Vuelta (L):", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=2, column=0, padx=(14, 8), pady=6, sticky="e")
+        self.inp_gas = CTkSpinbox(self.form_frame, width=145, step_size=0.1, min_val=0, max_val=50, default=3.0, decimals=2)
         self.inp_gas.grid(row=2, column=1, padx=8, pady=6, sticky="w")
 
-        ctk.CTkLabel(self.form_frame, text="E. Virtual/Vuelta (%):", font=("Arial", 12, "bold")).grid(row=2, column=2, padx=8, pady=6, sticky="e")
-        self.inp_ev = CTkSpinbox(self.form_frame, width=140, step_size=0.1, min_val=0, max_val=100, default=0.0, decimals=2)
-        self.inp_ev.grid(row=2, column=3, padx=8, pady=6, sticky="w")
+        ctk.CTkLabel(self.form_frame, text="E. Virtual/Vuelta (%):", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=2, column=2, padx=(14, 8), pady=6, sticky="e")
+        self.inp_ev = CTkSpinbox(self.form_frame, width=145, step_size=0.1, min_val=0, max_val=100, default=0.0, decimals=2)
+        self.inp_ev.grid(row=2, column=3, padx=(8, 14), pady=6, sticky="w")
 
         # Fila 3: Capacidad tanque y Máx Energía Virtual
-        ctk.CTkLabel(self.form_frame, text="Capacidad Tanque (L):", font=("Arial", 12, "bold")).grid(row=3, column=0, padx=8, pady=6, sticky="e")
-        self.inp_tanque = CTkSpinbox(self.form_frame, width=140, step_size=1, min_val=1, max_val=200, default=100)
+        ctk.CTkLabel(self.form_frame, text="Capacidad Tanque (L):", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=3, column=0, padx=(14, 8), pady=6, sticky="e")
+        self.inp_tanque = CTkSpinbox(self.form_frame, width=145, step_size=1, min_val=1, max_val=200, default=100)
         self.inp_tanque.grid(row=3, column=1, padx=8, pady=6, sticky="w")
 
-        ctk.CTkLabel(self.form_frame, text="Máx E. Virtual (%):", font=("Arial", 12, "bold")).grid(row=3, column=2, padx=8, pady=6, sticky="e")
-        self.inp_max_ev = CTkSpinbox(self.form_frame, width=140, step_size=1, min_val=1, max_val=100, default=100)
-        self.inp_max_ev.grid(row=3, column=3, padx=8, pady=6, sticky="w")
+        ctk.CTkLabel(self.form_frame, text="Máx E. Virtual (%):", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=3, column=2, padx=(14, 8), pady=6, sticky="e")
+        self.inp_max_ev = CTkSpinbox(self.form_frame, width=145, step_size=1, min_val=1, max_val=100, default=100)
+        self.inp_max_ev.grid(row=3, column=3, padx=(8, 14), pady=6, sticky="w")
 
         # Fila 4: Pilotos y Pit base / Gomas
-        ctk.CTkLabel(self.form_frame, text="Número de Pilotos:", font=("Arial", 12, "bold")).grid(row=4, column=0, padx=8, pady=6, sticky="e")
-        self.inp_pilotos = CTkSpinbox(self.form_frame, width=140, step_size=1, min_val=1, max_val=6, default=1)
+        ctk.CTkLabel(self.form_frame, text="Número de Pilotos:", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=4, column=0, padx=(14, 8), pady=6, sticky="e")
+        self.inp_pilotos = CTkSpinbox(self.form_frame, width=145, step_size=1, min_val=1, max_val=6, default=1)
         self.inp_pilotos.grid(row=4, column=1, padx=8, pady=6, sticky="w")
 
-        lbl_pit = ctk.CTkLabel(self.form_frame, text="Pit base / Gomas (s) ⓘ:", font=("Arial", 12, "bold"))
-        lbl_pit.grid(row=4, column=2, padx=8, pady=6, sticky="e")
+        lbl_pit = ctk.CTkLabel(self.form_frame, text="Pit base / Gomas (s) (?):", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY)
+        lbl_pit.grid(row=4, column=2, padx=(14, 8), pady=6, sticky="e")
         ToolTip(
             lbl_pit,
             "Pit base: pérdida estimada de pit lane (se rellena según el circuito).\n"
@@ -125,14 +179,14 @@ class StrategyTab(ctk.CTkFrame):
         )
 
         pit_sub = ctk.CTkFrame(self.form_frame, fg_color="transparent")
-        pit_sub.grid(row=4, column=3, padx=8, pady=6, sticky="w")
+        pit_sub.grid(row=4, column=3, padx=(8, 14), pady=6, sticky="w")
         self.inp_pit_base = CTkSpinbox(pit_sub, width=78, step_size=1, min_val=0, max_val=300, default=self.pit_times.get(lista_circuitos[0], 35))
         self.inp_pit_base.pack(side="left", padx=(0, 6))
         self.inp_pit_gomas = CTkSpinbox(pit_sub, width=78, step_size=1, min_val=0, max_val=120, default=12)
         self.inp_pit_gomas.pack(side="left")
 
         # Fila 5: Estrategia ruedas y Checkbox Safe Lap (+1 vuelta)
-        ctk.CTkLabel(self.form_frame, text="Estrategia ruedas:", font=("Arial", 12, "bold")).grid(row=5, column=0, padx=8, pady=6, sticky="e")
+        ctk.CTkLabel(self.form_frame, text="Estrategia ruedas:", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=5, column=0, padx=(14, 8), pady=6, sticky="e")
         self.combo_est_ruedas = ctk.CTkOptionMenu(
             self.form_frame,
             values=[
@@ -144,7 +198,8 @@ class StrategyTab(ctk.CTkFrame):
                 "Cambiar cada 4 paradas"
             ],
             command=self.actualizar_ui_ruedas,
-            width=210
+            width=215,
+            **opt_style
         )
         self.combo_est_ruedas.set("Cambiar en cada parada")
         self.combo_est_ruedas.grid(row=5, column=1, padx=8, pady=6, sticky="w")
@@ -152,11 +207,14 @@ class StrategyTab(ctk.CTkFrame):
         self.var_safe_lap = ctk.BooleanVar(value=True)
         self.chk_safe_lap = ctk.CTkCheckBox(
             self.form_frame,
-            text="Safe Lap (+1 vuelta extra) ⓘ",
+            text="Safe Lap (+1 vuelta extra) (?)",
             variable=self.var_safe_lap,
-            font=("Arial", 12, "bold")
+            font=ui_font(12, "bold"),
+            text_color=TEXT_PRIMARY,
+            fg_color=ACCENT_PRIMARY,
+            hover_color=ACCENT_PRIMARY_HOVER
         )
-        self.chk_safe_lap.grid(row=5, column=2, columnspan=2, padx=12, pady=6, sticky="w")
+        self.chk_safe_lap.grid(row=5, column=2, columnspan=2, padx=14, pady=6, sticky="w")
         ToolTip(
             self.chk_safe_lap,
             "Añade 1 vuelta adicional al cálculo total de la carrera\n"
@@ -164,24 +222,33 @@ class StrategyTab(ctk.CTkFrame):
         )
 
         # Fila 6: Panel dinámico para "Calcular estrategia óptima"
-        self.frame_optima = ctk.CTkFrame(self.form_frame, fg_color="#252525", corner_radius=6)
+        self.frame_optima = ctk.CTkFrame(
+            self.form_frame,
+            fg_color=BG_SURFACE_ALT,
+            corner_radius=10,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
 
-        ctk.CTkLabel(self.frame_optima, text="Neumáticos disponibles:", font=("Arial", 12, "bold")).grid(row=0, column=0, padx=10, pady=6, sticky="e")
+        ctk.CTkLabel(self.frame_optima, text="Neumáticos disponibles:", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=0, column=0, padx=12, pady=8, sticky="e")
         self.inp_ruedas_disp = CTkSpinbox(self.frame_optima, width=105, step_size=2, min_val=0, max_val=100, default=14)
-        self.inp_ruedas_disp.grid(row=0, column=1, padx=8, pady=6, sticky="w")
+        self.inp_ruedas_disp.grid(row=0, column=1, padx=8, pady=8, sticky="w")
 
         self.var_warmers = ctk.BooleanVar(value=False)
         self.chk_warmers = ctk.CTkCheckBox(
             self.frame_optima,
             text="Usar calentadores (Tyre warmers)",
             variable=self.var_warmers,
-            font=("Arial", 12)
+            font=ui_font(12),
+            text_color=TEXT_PRIMARY,
+            fg_color=ACCENT_PRIMARY,
+            hover_color=ACCENT_PRIMARY_HOVER
         )
-        self.chk_warmers.grid(row=0, column=2, columnspan=2, padx=15, pady=6, sticky="w")
+        self.chk_warmers.grid(row=0, column=2, columnspan=2, padx=15, pady=8, sticky="w")
 
-        ctk.CTkLabel(self.frame_optima, text="Desgaste / vuelta (%):", font=("Arial", 12, "bold")).grid(row=1, column=0, padx=10, pady=6, sticky="e")
+        ctk.CTkLabel(self.frame_optima, text="Desgaste / vuelta (%):", font=ui_font(12, "bold"), text_color=TEXT_SECONDARY).grid(row=1, column=0, padx=12, pady=8, sticky="e")
         self.inp_desgaste = CTkSpinbox(self.frame_optima, width=105, step_size=0.1, min_val=0, max_val=25, default=1.00, decimals=2)
-        self.inp_desgaste.grid(row=1, column=1, padx=8, pady=6, sticky="w")
+        self.inp_desgaste.grid(row=1, column=1, padx=8, pady=8, sticky="w")
 
         self.var_detallado = ctk.BooleanVar(value=False)
         self.chk_detallado = ctk.CTkCheckBox(
@@ -189,39 +256,47 @@ class StrategyTab(ctk.CTkFrame):
             text="Desgaste detallado por rueda",
             variable=self.var_detallado,
             command=self.toggle_desgaste_detallado,
-            font=("Arial", 12)
+            font=ui_font(12),
+            text_color=TEXT_PRIMARY,
+            fg_color=ACCENT_PRIMARY,
+            hover_color=ACCENT_PRIMARY_HOVER
         )
-        self.chk_detallado.grid(row=1, column=2, columnspan=2, padx=15, pady=6, sticky="w")
+        self.chk_detallado.grid(row=1, column=2, columnspan=2, padx=15, pady=8, sticky="w")
 
         self.frame_desgaste_det = ctk.CTkFrame(self.frame_optima, fg_color="transparent")
         for idx, (lbl, attr) in enumerate([("DI %:", "inp_wear_fl"), ("DD %:", "inp_wear_fr"), ("TI %:", "inp_wear_rl"), ("TD %:", "inp_wear_rr")]):
-            ctk.CTkLabel(self.frame_desgaste_det, text=lbl, font=("Arial", 11, "bold"), text_color="gray").grid(row=0, column=idx*2, padx=(8, 2), pady=4)
+            ctk.CTkLabel(self.frame_desgaste_det, text=lbl, font=ui_font(11, "bold"), text_color=TEXT_MUTED).grid(row=0, column=idx*2, padx=(10, 3), pady=6)
             ent = CTkSpinbox(self.frame_desgaste_det, width=78, step_size=0.1, min_val=0, max_val=25, default=1.00, decimals=2)
-            ent.grid(row=0, column=idx*2 + 1, padx=(0, 8), pady=4)
+            ent.grid(row=0, column=idx*2 + 1, padx=(0, 8), pady=6)
             setattr(self, attr, ent)
 
         # Fila 7: Botones de Resetear y Generar Estrategia
         btn_frame = ctk.CTkFrame(self.form_frame, fg_color="transparent")
-        btn_frame.grid(row=7, column=0, columnspan=4, padx=10, pady=8, sticky="we")
+        btn_frame.grid(row=7, column=0, columnspan=4, padx=14, pady=(8, 14), sticky="we")
         btn_frame.grid_columnconfigure(0, weight=1)
         btn_frame.grid_columnconfigure(1, weight=3)
 
         btn_reset = ctk.CTkButton(
             btn_frame,
-            text="↺ Resetear",
-            font=("Arial", 13, "bold"),
-            fg_color="#4a4a4a",
-            hover_color="#333333",
+            text="Resetear",
+            font=ui_font(13, "bold"),
+            height=36,
+            corner_radius=8,
+            fg_color=BTN_NEUTRAL,
+            hover_color=BTN_NEUTRAL_HOVER,
+            text_color=TEXT_PRIMARY,
             command=self.resetear_estrategia
         )
-        btn_reset.grid(row=0, column=0, padx=(0, 8), sticky="we")
+        btn_reset.grid(row=0, column=0, padx=(0, 10), sticky="we")
 
         btn_calc = ctk.CTkButton(
             btn_frame,
             text="Generar Estrategia",
-            font=("Arial", 13, "bold"),
-            fg_color="#e63946",
-            hover_color="#d32f2f",
+            font=ui_font(13, "bold"),
+            height=36,
+            corner_radius=8,
+            fg_color=ACCENT_RACING,
+            hover_color=ACCENT_RACING_HOVER,
             command=self.ejecutar_estrategia
         )
         btn_calc.grid(row=0, column=1, sticky="we")
@@ -230,30 +305,43 @@ class StrategyTab(ctk.CTkFrame):
         self.frame_resultados_estrategia = ctk.CTkFrame(self, fg_color="transparent")
         self.frame_resultados_estrategia.pack(fill="both", expand=True)
 
-        self.frame_resumen = ctk.CTkFrame(self.frame_resultados_estrategia, fg_color="#1e1e1e", corner_radius=8)
-        self.frame_resumen.pack(pady=(4, 8), padx=10, fill="x")
+        self.frame_resumen = ctk.CTkFrame(
+            self.frame_resultados_estrategia,
+            fg_color=BG_SURFACE,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER_SUBTLE
+        )
+        self.frame_resumen.pack(pady=(4, 8), padx=8, fill="x")
 
         ctk.CTkLabel(
             self.frame_resumen,
             text="Introduce los parámetros de carrera y pulsa Generar Estrategia.",
-            font=("Arial", 13),
-            text_color="gray"
-        ).pack(pady=12, padx=12, anchor="w")
+            font=ui_font(13),
+            text_color=TEXT_MUTED
+        ).pack(pady=14, padx=16, anchor="w")
 
-        self.scroll_stints = ctk.CTkScrollableFrame(self.frame_resultados_estrategia, fg_color="#1a1a1a")
-        self.scroll_stints.pack(fill="both", expand=True, padx=5, pady=5)
+        self.scroll_stints = SmoothScrollableFrame(
+            self.frame_resultados_estrategia,
+            fg_color=BG_APP,
+            corner_radius=10,
+            scroll_speed=5
+        )
+        self.scroll_stints.pack(fill="both", expand=True, padx=4, pady=(0, 4))
+        self.scroll_stints.grid_columnconfigure(0, weight=1)
+        self.scroll_stints.grid_columnconfigure(1, weight=1)
 
     def ocultar_formulario(self, texto_resumen_barra=""):
         if self.form_visible:
             self.form_frame.pack_forget()
             self.lbl_collapsed_info.configure(text=texto_resumen_barra or "Parámetros de carrera ocultos")
-            self.bar_collapsed.pack(before=self.frame_resultados_estrategia, pady=(8, 4), padx=10, fill="x")
+            self.bar_collapsed.pack(before=self.frame_resultados_estrategia, pady=(6, 4), padx=8, fill="x")
             self.form_visible = False
 
     def mostrar_formulario(self):
         if not self.form_visible:
             self.bar_collapsed.pack_forget()
-            self.form_frame.pack(before=self.frame_resultados_estrategia, pady=8, padx=10, fill="x")
+            self.form_frame.pack(before=self.frame_resultados_estrategia, pady=(6, 8), padx=8, fill="x")
             self.form_visible = True
 
     def actualizar_pit_por_circuito(self, circuito):
@@ -271,14 +359,14 @@ class StrategyTab(ctk.CTkFrame):
 
     def actualizar_ui_ruedas(self, seleccion):
         if seleccion == "Calcular estrategia óptima":
-            self.frame_optima.grid(row=6, column=0, columnspan=4, padx=10, pady=(2, 6), sticky="we")
+            self.frame_optima.grid(row=6, column=0, columnspan=4, padx=14, pady=(4, 8), sticky="we")
         else:
             self.frame_optima.grid_forget()
 
     def toggle_desgaste_detallado(self):
         if self.var_detallado.get():
             self.inp_desgaste.configure(state="disabled")
-            self.frame_desgaste_det.grid(row=2, column=0, columnspan=4, padx=10, pady=(2, 6), sticky="w")
+            self.frame_desgaste_det.grid(row=2, column=0, columnspan=4, padx=12, pady=(2, 8), sticky="w")
         else:
             self.inp_desgaste.configure(state="normal")
             self.frame_desgaste_det.grid_forget()
@@ -323,9 +411,9 @@ class StrategyTab(ctk.CTkFrame):
         ctk.CTkLabel(
             self.frame_resumen,
             text="Introduce los parámetros de carrera y pulsa Generar Estrategia.",
-            font=("Arial", 13),
-            text_color="gray"
-        ).pack(pady=12, padx=12, anchor="w")
+            font=ui_font(13),
+            text_color=TEXT_MUTED
+        ).pack(pady=14, padx=16, anchor="w")
 
     def _to_float(self, texto, default=0.0):
         t = texto.strip().replace(",", ".")
@@ -401,16 +489,15 @@ class StrategyTab(ctk.CTkFrame):
                 ctk.CTkLabel(
                     self.frame_resumen,
                     text=resultado["error"],
-                    font=("Arial", 13, "bold"),
-                    text_color="#e74c3c"
-                ).pack(pady=12, padx=12, anchor="w")
+                    font=ui_font(13, "bold"),
+                    text_color=ACCENT_DANGER
+                ).pack(pady=14, padx=16, anchor="w")
                 return
 
-            # Plegar el formulario automáticamente para dar protagonismo a los stints
             dur_txt = f"{int(hrs)}h {int(mins)}m" if mins > 0 else f"{int(hrs)}h"
             vuelta_txt = f"{int(lap_m)}:{int(lap_s):02d}.{int(lap_ms):03d}"
             self.ocultar_formulario(
-                f"Configuración: {clase_sel} en {circuito_sel}  |  Duración: {dur_txt}  |  Vuelta: {vuelta_txt}  |  Gas: {gas:.2f} L/v"
+                f"{clase_sel} en {circuito_sel}  |  {dur_txt}  |  Vuelta {vuelta_txt}  |  {gas:.2f} L/v"
             )
 
             for w in self.scroll_stints.winfo_children():
@@ -418,45 +505,47 @@ class StrategyTab(ctk.CTkFrame):
 
             res = resultado["resumen"]
 
-            # 1. Barra superior de métricas clave
-            barra_kpi = ctk.CTkFrame(self.frame_resumen, fg_color="#262626", corner_radius=6)
-            barra_kpi.pack(fill="x", padx=10, pady=(10, 6))
+            # 1. Tarjetas KPI en cuadrícula
+            kpis = [
+                ("VUELTAS", str(res["vueltas_totales"]), TEXT_PRIMARY),
+                ("STINTS", str(res["total_stints"]), ACCENT_INFO),
+                ("PARADAS", str(res["pitstops"]), ACCENT_WARNING),
+                ("PIT TOTAL", f"{res['tiempo_pit_total_seg']}s", TEXT_PRIMARY),
+                ("GAS TOTAL", f"{res['gas_total']} L", TEXT_PRIMARY),
+            ]
+            if usa_ve:
+                kpis.append(("EV TOTAL", f"{res['ev_total']}%", ACCENT_INFO))
 
-            ev_txt = f"   |   EV Total: {res['ev_total']}%" if usa_ve else ""
-            txt_kpi = (
-                f"{res['contexto']}   |   "
-                f"Vueltas: {res['vueltas_totales']}   |   "
-                f"Stints: {res['total_stints']}   |   "
-                f"Paradas: {res['pitstops']}   |   "
-                f"Pit Total: {res['tiempo_pit_total_seg']}s   |   "
-                f"Gas Total: {res['gas_total']} L{ev_txt}"
-            )
-            ctk.CTkLabel(
-                barra_kpi,
-                text=txt_kpi,
-                font=("Arial", 13, "bold"),
-                text_color="#ffffff"
-            ).pack(pady=8, padx=12, anchor="w")
+            kpi_row = ctk.CTkFrame(self.frame_resumen, fg_color="transparent")
+            kpi_row.pack(fill="x", padx=12, pady=(12, 8))
+            for idx, (label_k, val_k, color_k) in enumerate(kpis):
+                kpi_row.grid_columnconfigure(idx, weight=1)
+                tile = ctk.CTkFrame(kpi_row, fg_color=BG_SURFACE_ALT, corner_radius=8, border_width=1, border_color=BORDER_SUBTLE)
+                tile.grid(row=0, column=idx, padx=4, sticky="nsew")
+                ctk.CTkLabel(tile, text=label_k, font=ui_font(10, "bold"), text_color=TEXT_MUTED).pack(anchor="w", padx=10, pady=(6, 0))
+                ctk.CTkLabel(tile, text=val_k, font=ui_font(15, "bold", mono=True), text_color=color_k).pack(anchor="w", padx=10, pady=(0, 6))
 
             # 2. Bloque de Análisis del Ingeniero
+            advice_box = ctk.CTkFrame(self.frame_resumen, fg_color=BG_SURFACE_ALT, corner_radius=8, border_width=1, border_color=BORDER_SUBTLE)
+            advice_box.pack(fill="x", padx=12, pady=(0, 12))
+
             ctk.CTkLabel(
-                self.frame_resumen,
+                advice_box,
                 text="ANÁLISIS DEL INGENIERO",
-                font=("Arial", 11, "bold"),
-                text_color="#4fc3f7"
-            ).pack(padx=14, pady=(4, 2), anchor="w")
+                font=ui_font(10, "bold"),
+                text_color=ACCENT_INFO
+            ).pack(padx=12, pady=(8, 3), anchor="w")
 
             for consejo in resultado["consejos"]:
                 ctk.CTkLabel(
-                    self.frame_resumen,
-                    text=f"•  {consejo}",
-                    font=("Arial", 12),
-                    text_color="#dcdcdc",
+                    advice_box,
+                    text=f"-  {consejo}",
+                    font=ui_font(12),
+                    text_color=TEXT_SECONDARY,
                     justify="left",
-                    wraplength=840
-                ).pack(padx=18, pady=2, anchor="w")
-
-            ctk.CTkFrame(self.frame_resumen, fg_color="transparent", height=6).pack()
+                    wraplength=880
+                ).pack(padx=14, pady=2, anchor="w")
+            ctk.CTkFrame(advice_box, fg_color="transparent", height=6).pack()
 
             row_idx, col_idx = 0, 0
             for stint in resultado["stints"]:
@@ -465,6 +554,7 @@ class StrategyTab(ctk.CTkFrame):
                 if col_idx > 1:
                     col_idx = 0
                     row_idx += 1
+            self.scroll_stints.scroll_to_top()
 
         except ValueError:
             for w in self.frame_resumen.winfo_children():
@@ -472,61 +562,92 @@ class StrategyTab(ctk.CTkFrame):
             ctk.CTkLabel(
                 self.frame_resumen,
                 text="Error: Introduce valores numéricos válidos.",
-                font=("Arial", 13, "bold"),
-                text_color="#e74c3c"
-            ).pack(pady=12, padx=12, anchor="w")
+                font=ui_font(13, "bold"),
+                text_color=ACCENT_DANGER
+            ).pack(pady=14, padx=16, anchor="w")
 
     def dibujar_tarjeta_stint(self, parent, stint_data, row, col):
-        card = ctk.CTkFrame(parent, fg_color="#2b2b2b", corner_radius=8, width=400, height=210)
-        card.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
+        cambia_gomas = stint_data["ruedas_nuevas"]
+        card = ctk.CTkFrame(
+            parent,
+            fg_color=BG_SURFACE,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER_SUBTLE,
+            height=215
+        )
+        card.grid(row=row, column=col, padx=8, pady=8, sticky="nsew")
         card.grid_propagate(False)
 
-        color_header = "#e63946" if stint_data["ruedas_nuevas"] else "#c0392b"
-        texto_header = f"STINT {stint_data['id']}  |  {stint_data['vueltas']} LAPS ({stint_data['modo']})  |  {stint_data['piloto']}"
-        header = ctk.CTkFrame(card, fg_color=color_header, corner_radius=0, height=30)
-        header.pack(fill="x")
+        color_header = ACCENT_RACING if cambia_gomas else "#253047"
+        header = ctk.CTkFrame(card, fg_color=color_header, corner_radius=10, height=34)
+        header.pack(fill="x", padx=6, pady=(6, 0))
         header.pack_propagate(False)
-        ctk.CTkLabel(header, text=texto_header, font=("Arial", 12, "bold"), text_color="white").pack(pady=5)
+
+        ctk.CTkLabel(
+            header,
+            text=f"STINT {stint_data['id']}  |  {stint_data['vueltas']} VUELTAS ({stint_data['modo']})",
+            font=ui_font(12, "bold"),
+            text_color=TEXT_PRIMARY
+        ).pack(side="left", padx=12)
+
+        ctk.CTkLabel(
+            header,
+            text=stint_data["piloto"],
+            font=ui_font(11, "bold"),
+            text_color=TEXT_PRIMARY,
+            fg_color="#000000" if cambia_gomas else BG_SURFACE,
+            corner_radius=6,
+            padx=8,
+            pady=2
+        ).pack(side="right", padx=8)
 
         body = ctk.CTkFrame(card, fg_color="transparent")
-        body.pack(fill="both", expand=True, padx=15, pady=10)
+        body.pack(fill="both", expand=True, padx=14, pady=10)
 
-        left_col = ctk.CTkFrame(body, fg_color="transparent", width=230)
-        left_col.pack(side="left", fill="y")
+        left_col = ctk.CTkFrame(body, fg_color="transparent")
+        left_col.pack(side="left", fill="both", expand=True)
 
         target_ev_txt = f"   |   EV: {stint_data['target_ev']}%" if stint_data["target_ev"] > 0 else ""
         req_ev_txt = f"   |   EV: {stint_data['req_ev']:.1f}%" if stint_data["req_ev"] > 0 else ""
 
-        ctk.CTkLabel(left_col, text="TARGET (PER LAP)", font=("Arial", 10, "bold"), text_color="gray").pack(anchor="w")
+        ctk.CTkLabel(left_col, text="OBJETIVO POR VUELTA", font=ui_font(10, "bold"), text_color=TEXT_MUTED).pack(anchor="w")
         ctk.CTkLabel(
             left_col,
             text=f"Gas: {stint_data['target_gas']} L{target_ev_txt}",
-            font=("Arial", 13, "bold"),
-            text_color="white"
+            font=ui_font(13, "bold", mono=True),
+            text_color=TEXT_PRIMARY
         ).pack(anchor="w", pady=(0, 8))
 
-        ctk.CTkLabel(left_col, text="REQUIREMENTS", font=("Arial", 10, "bold"), text_color="gray").pack(anchor="w")
+        ctk.CTkLabel(left_col, text="REQUISITOS DEL STINT", font=ui_font(10, "bold"), text_color=TEXT_MUTED).pack(anchor="w")
         ctk.CTkLabel(
             left_col,
             text=f"Gas: {stint_data['req_gas']:.1f} L{req_ev_txt}",
-            font=("Arial", 13, "bold"),
-            text_color="white"
+            font=ui_font(13, "bold", mono=True),
+            text_color=TEXT_PRIMARY
         ).pack(anchor="w", pady=(0, 8))
 
-        txt_tyres = "Tyres: All tyres" if stint_data["ruedas_nuevas"] else "Tyre change: Keep tyres"
-        col_tyres = "#3498db" if stint_data["ruedas_nuevas"] else "gray"
         pit_txt = "Salida" if stint_data["id"] == 1 else f"Pit: {stint_data['pit_seg']}s"
-        ctk.CTkLabel(left_col, text=f"PIT DETAILS ({pit_txt})  |  Vida fin: {stint_data['vida_fin_stint']}%", font=("Arial", 10, "bold"), text_color="gray").pack(anchor="w")
-        ctk.CTkLabel(left_col, text=txt_tyres, font=("Arial", 12, "bold"), text_color=col_tyres).pack(anchor="w")
+        ctk.CTkLabel(
+            left_col,
+            text=f"BOXES ({pit_txt})  |  Vida restante: {stint_data['vida_fin_stint']}%",
+            font=ui_font(10, "bold"),
+            text_color=TEXT_MUTED
+        ).pack(anchor="w")
 
-        right_col = ctk.CTkFrame(body, fg_color="transparent", width=110)
-        right_col.pack(side="right", fill="y", padx=8)
+        txt_tyres = "Cambio: 4 ruedas nuevas" if cambia_gomas else "Neumáticos: mantener juego"
+        col_tyres = ACCENT_INFO if cambia_gomas else TEXT_SECONDARY
+        ctk.CTkLabel(left_col, text=txt_tyres, font=ui_font(12, "bold"), text_color=col_tyres).pack(anchor="w", pady=(2, 0))
+
+        right_col = ctk.CTkFrame(body, fg_color=BG_SURFACE_ALT, corner_radius=10, width=96, border_width=1, border_color=BORDER_SUBTLE)
+        right_col.pack(side="right", fill="y", padx=(10, 0))
+        right_col.pack_propagate(False)
 
         chasis = ctk.CTkFrame(right_col, fg_color="transparent")
         chasis.pack(expand=True)
 
-        color_rueda = "#2980b9" if stint_data["ruedas_nuevas"] else "#4a4a4a"
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=0, column=0, padx=14, pady=10)
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=0, column=1, padx=14, pady=10)
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=1, column=0, padx=14, pady=10)
-        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=35, corner_radius=3).grid(row=1, column=1, padx=14, pady=10)
+        color_rueda = ACCENT_INFO if cambia_gomas else BTN_NEUTRAL
+        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=34, corner_radius=4).grid(row=0, column=0, padx=10, pady=8)
+        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=34, corner_radius=4).grid(row=0, column=1, padx=10, pady=8)
+        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=34, corner_radius=4).grid(row=1, column=0, padx=10, pady=8)
+        ctk.CTkFrame(chasis, fg_color=color_rueda, width=18, height=34, corner_radius=4).grid(row=1, column=1, padx=10, pady=8)
