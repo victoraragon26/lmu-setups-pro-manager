@@ -5,7 +5,7 @@
 - Punto de entrada: `src/lmu_downloader.py`.
 - Módulos UI: `src/ui_widgets.py`, `src/ui_strategy.py`, `src/ui_comparator.py`.
 - Lógica y configuración: `src/lmu_strategy.py`, `src/lmu_analyzer.py`, `src/lmu_config.py`, `src/lmu_cars.py`, `src/lmu_tracks.py`, `src/lmu_parser.py`.
-- Versión remota: `config/version.json` (sincronizar siempre con `APP_VERSION` en `src/lmu_downloader.py`).
+- Versión remota: `config/version.json` y `version.json` en la raíz (compatibilidad con versiones `<= 0.2.0`; sincronizar siempre ambos con `APP_VERSION` en `src/lmu_downloader.py`).
 
 ## Convenciones
 - Mantener la arquitectura modular: no volver a meter widgets o pestañas grandes dentro de `lmu_downloader.py`.

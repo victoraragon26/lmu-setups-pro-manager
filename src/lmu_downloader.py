@@ -246,20 +246,38 @@ class LMUApp(ctk.CTk):
         self.tabview.pack(pady=10, padx=10, fill="both", expand=True)
         self.textbox_log.pack(pady=(0, 10), padx=20, fill="x")
 
+    @staticmethod
+    def _parse_version(version_str):
+        parts = [int(p) for p in re.findall(r"\d+", str(version_str))]
+        while len(parts) > 1 and parts[-1] == 0:
+            parts.pop()
+        return tuple(parts)
+
     def verificar_actualizaciones(self):
         def check():
             try:
                 if "TU_USUARIO" in GITHUB_VERSION_URL:
                     return
-                req = urllib.request.Request(GITHUB_VERSION_URL, headers={"User-Agent": "Mozilla/5.0"})
+                cache_buster = int(datetime.datetime.now().timestamp())
+                url_check = f"{GITHUB_VERSION_URL}?t={cache_buster}"
+                req = urllib.request.Request(
+                    url_check,
+                    headers={
+                        "User-Agent": "Mozilla/5.0",
+                        "Cache-Control": "no-cache",
+                        "Pragma": "no-cache",
+                    },
+                )
                 with urllib.request.urlopen(req, timeout=5) as response:
-                    data = json.loads(response.read().decode())
-                    version_remota = data.get("version", APP_VERSION)
+                    data = json.loads(response.read().decode("utf-8"))
+                    version_remota = str(data.get("version", APP_VERSION)).strip()
                     url_descarga = data.get("url", GITHUB_RELEASES_URL)
-                    if version_remota > APP_VERSION:
-                        self.after(0, lambda: self.mostrar_aviso_actualizacion(version_remota, url_descarga))
+                    v_remota = self._parse_version(version_remota)
+                    v_local = self._parse_version(APP_VERSION)
+                    if v_remota and v_remota > v_local:
+                        self.after(0, lambda v=version_remota, u=url_descarga: self.mostrar_aviso_actualizacion(v, u))
             except Exception as e:
-                self.log(f"⚠️ Error buscando actualizaciones: {e}")
+                self.log(f"[AVISO] Error buscando actualizaciones: {e}")
         threading.Thread(target=check, daemon=True).start()
 
     def mostrar_aviso_actualizacion(self, version_remota, url_descarga):
