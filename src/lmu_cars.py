@@ -43,7 +43,10 @@ MAPEO_COCHES = {
 
     # --- GTE (Antiguos) ---
     "Ferrari 488 GTE Evo": ["488"],
-    "Porsche 911 RSR-19": ["rsr"]
+    "Porsche 911 RSR-19": ["rsr"],
+
+    # --- INNOVATIVE ---
+    "Chevrolet Camaro ZL1 (Garage 56)": ["camaro", "zl1", "garage 56", "garage56", "g56"]
 }
 
 def normalizar_coche_texto(nombre_sucio):
