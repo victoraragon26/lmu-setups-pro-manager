@@ -35,7 +35,41 @@ SERIES_COCHE_ESPECIFICO = [
 ]
 
 # Nombres conocidos de categorias del bot
-CATEGORIAS_CONOCIDAS = ["beginner", "intermediate", "advanced", "weekly race", "weekly", "special event", "special events"]
+CATEGORIAS_CONOCIDAS = ["beginner", "intermediate", "advanced", "weekly race", "weekly races", "weekly", "special event", "special events"]
+CATEGORIAS_IGNORADAS = ["championship", "championships", "championship race", "championship races"]
+
+# Etiquetas cortas estilo lmuschedule.com
+ABREV_CORTA_CLASE = {
+    "Hypercar": "HYP",
+    "LMP2": "LMP2",
+    "LMP3": "LMP3",
+    "LMGT3": "GT3",
+    "GTE": "GTE",
+    "Innovative": "G56",
+}
+
+
+def etiqueta_corta_clase(clase: str, coche_clase: str = None) -> str:
+    """Devuelve la etiqueta corta de clase al estilo lmuschedule.com."""
+    if coche_clase and "elms" in coche_clase.lower() and clase == "LMP2":
+        return "LMP2 (ELMS)"
+    return ABREV_CORTA_CLASE.get(clase, clase.upper())
+
+
+def obtener_sr_seccion(nombre_seccion: str):
+    """Devuelve (etiqueta_sr, color_bg, color_fg) segun el nivel de licencia de la seccion."""
+    low = _sin_acentos(nombre_seccion).strip().lower()
+    if "beginner" in low:
+        return ("BRONZE", "#b45309", "#fef3c7")
+    if "intermediate" in low:
+        return ("SILVER", "#64748b", "#f8fafc")
+    if "advanced" in low:
+        return ("GOLD", "#ca8a04", "#0f172a")
+    if "weekly" in low:
+        return ("S2", "#475569", "#f8fafc")
+    if "special" in low:
+        return ("EVENT", "#e11d48", "#ffffff")
+    return ("OPEN", "#2563eb", "#ffffff")
 
 
 def _limpiar_linea_para_titulo(linea: str) -> str:
@@ -154,15 +188,20 @@ def parsear_calendario_semanal(texto: str) -> dict:
                     ultima_carrera["coche"] = "Chevrolet Camaro ZL1 (Garage 56)"
             continue
 
-        # Detectar separador de carrera: "Serie — Circuito" (o " - " al final si hay pista)
+        # Ignorar secciones de Championship Races
+        if any(ign in low for ign in CATEGORIAS_IGNORADAS):
+            seccion_actual = None
+            ultima_carrera = None
+            continue
+
+        # Detectar separador de carrera: "Serie — Circuito"
         partes = re.split(r"\s*[—–]\s*", linea, maxsplit=1)
         if len(partes) == 2 and partes[0].strip() and partes[1].strip():
             nombre_carrera = partes[0].strip()
             circuito_texto = partes[1].strip()
 
             if seccion_actual is None:
-                seccion_actual = {"nombre": "General", "carreras": []}
-                secciones.append(seccion_actual)
+                continue
 
             es_fixed = bool(re.search(r"\bfixed\b", nombre_carrera, re.IGNORECASE))
             clases, coche_especifico, coches_por_clase = _inferir_clases_y_coche(nombre_carrera)
@@ -183,8 +222,12 @@ def parsear_calendario_semanal(texto: str) -> dict:
 
         # Si no es carrera, comprobar si es cabecera de seccion
         if low in CATEGORIAS_CONOCIDAS or (len(linea) <= 28 and not any(ch.isdigit() for ch in linea)):
-            seccion_actual = {"nombre": linea, "carreras": []}
-            secciones.append(seccion_actual)
+            if any(ign in low for ign in CATEGORIAS_IGNORADAS):
+                seccion_actual = None
+            else:
+                nombre_sec = "Weekly Races" if low in ("weekly race", "weekly") else linea
+                seccion_actual = {"nombre": nombre_sec, "carreras": []}
+                secciones.append(seccion_actual)
             ultima_carrera = None
 
     return {
