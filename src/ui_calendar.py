@@ -310,6 +310,7 @@ class CalendarTab(ctk.CTkFrame):
         carpeta = carrera.get("carpeta_circuito", "")
         clases = carrera.get("clases", []) or []
         coche_esp = carrera.get("coche")
+        coches_por_clase = carrera.get("coches_por_clase") or {}
 
         borde_color = BORDER_SUBTLE
         accent_bar_color = TEXT_MUTED if es_fixed else color_sec
@@ -425,9 +426,11 @@ class CalendarTab(ctk.CTkFrame):
 
         for clase in clases:
             fg_c, bg_c = COLORES_CLASE.get(clase, (ACCENT_INFO, BG_SURFACE_ALT))
+            coche_clase = coches_por_clase.get(clase)
+            etiqueta_clase = f"{clase} (ELMS)" if (coche_clase and "elms" in coche_clase.lower()) else clase
             ctk.CTkLabel(
                 meta_row,
-                text=clase.upper(),
+                text=etiqueta_clase.upper(),
                 font=ui_font(10, "bold"),
                 text_color=fg_c,
                 fg_color=bg_c,
@@ -491,10 +494,13 @@ class CalendarTab(ctk.CTkFrame):
         elif len(clases) > 1:
             # Botones compactos por cada clase elegible
             for clase in clases:
+                coche_clase = coches_por_clase.get(clase)
+                etiqueta_btn = f"{clase} (ELMS)" if (coche_clase and "elms" in coche_clase.lower()) else clase
+                ancho_btn = 104 if len(etiqueta_btn) > 8 else 76
                 btn = ctk.CTkButton(
                     action_box,
-                    text=clase,
-                    width=76,
+                    text=etiqueta_btn,
+                    width=ancho_btn,
                     height=30,
                     corner_radius=8,
                     fg_color=BTN_NEUTRAL,
@@ -504,7 +510,12 @@ class CalendarTab(ctk.CTkFrame):
                     command=lambda c=carrera, cl=clase: self.on_download(c, cl)
                 )
                 btn.pack(side="left", padx=(4, 0))
-                ToolTip(btn, f"Descargar setup de {clase} para {circuito}")
+                tip_txt = (
+                    f"Descargar setup de {coche_clase} para {circuito}"
+                    if coche_clase
+                    else f"Descargar setup de {clase} para {circuito}"
+                )
+                ToolTip(btn, tip_txt)
         else:
             btn = ctk.CTkButton(
                 action_box,

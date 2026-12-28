@@ -88,6 +88,7 @@ def _inferir_clases_y_coche(nombre_carrera: str):
     low = _sin_acentos(nombre_carrera).lower()
     clases = []
     coche_especifico = None
+    coches_por_clase = {}
 
     for keywords, clase_obj, coche_obj in SERIES_COCHE_ESPECIFICO:
         if any(kw in low for kw in keywords):
@@ -110,15 +111,16 @@ def _inferir_clases_y_coche(nombre_carrera: str):
     if not clases:
         if "elms" in low:
             clases = ["LMP2", "LMP3", "LMGT3"]
+            coches_por_clase = {"LMP2": "Oreca 07 (ELMS)"}
         elif "wec" in low:
             clases = ["Hypercar", "LMGT3"]
         elif "prototype" in low:
-            clases = ["LMP2", "LMP3"]
+            clases = ["LMP2", "GTE"]
         elif "innovative" in low:
             clases = ["Innovative"]
             coche_especifico = "Chevrolet Camaro ZL1 (Garage 56)"
 
-    return clases, coche_especifico
+    return clases, coche_especifico, coches_por_clase
 
 
 def parsear_calendario_semanal(texto: str) -> dict:
@@ -163,7 +165,7 @@ def parsear_calendario_semanal(texto: str) -> dict:
                 secciones.append(seccion_actual)
 
             es_fixed = bool(re.search(r"\bfixed\b", nombre_carrera, re.IGNORECASE))
-            clases, coche_especifico = _inferir_clases_y_coche(nombre_carrera)
+            clases, coche_especifico, coches_por_clase = _inferir_clases_y_coche(nombre_carrera)
             carpeta = obtener_carpeta_circuito(circuito_texto)
 
             carrera = {
@@ -173,6 +175,7 @@ def parsear_calendario_semanal(texto: str) -> dict:
                 "es_fixed": es_fixed,
                 "clases": clases,
                 "coche": coche_especifico,
+                "coches_por_clase": coches_por_clase,
             }
             seccion_actual["carreras"].append(carrera)
             ultima_carrera = carrera

@@ -748,9 +748,10 @@ class LMUApp(ctk.CTk):
         self._pending_calendar_fetch = False
         self.calendar_tab.set_actualizando(False)
         self.ultimo_texto_menu = None
+        coche_objetivo = carrera.get("coche") or (carrera.get("coches_por_clase") or {}).get(clase)
         self._auto_nav_target = {
             "clase": clase,
-            "coche": carrera.get("coche"),
+            "coche": coche_objetivo,
             "circuito": carrera.get("circuito", ""),
             "carpeta": carrera.get("carpeta_circuito", ""),
             "paso_clase": False,
@@ -758,8 +759,8 @@ class LMUApp(ctk.CTk):
             "paso_circuito": False,
         }
         etiqueta = f"{clase or 'Cualquier clase'}"
-        if carrera.get("coche"):
-            etiqueta += f" / {carrera.get('coche')}"
+        if coche_objetivo:
+            etiqueta += f" / {coche_objetivo}"
         self.log(f"Navegando en el bot: {etiqueta} -> {carrera.get('circuito', '')}...")
         self.tabview.set("Descargas")
         if self.bot_is_running:
