@@ -1378,7 +1378,7 @@ class LMUApp(ctk.CTk):
             meta_circuito = (re.search(r"📍\s*([^\n]+)", texto_archivo) or type("obj", (object,), {"group": lambda self, x: None})()).group(1)
             meta_creador = (re.search(r"👨‍🔧\s*([^\n]+)", texto_archivo) or type("obj", (object,), {"group": lambda self, x: None})()).group(1)
             meta_carpeta = (re.search(r"Settings\\([^\\]+)\\", texto_archivo) or type("obj", (object,), {"group": lambda self, x: None})()).group(1)
-            coche_limpio_bd = normalizar_coche_texto(meta_coche) if meta_coche else normalizar_coche_texto(nombre)
+            coche_limpio_bd = normalizar_coche_texto(meta_coche) if meta_coche else self.extraer_coche_fallback(nombre)
             carpeta_final = meta_carpeta.strip() if meta_carpeta else self.subcarpeta_circuito
             ruta_guardado = os.path.join(self.ruta_destino, carpeta_final) if carpeta_final else self.ruta_destino
             if carpeta_final and not os.path.exists(ruta_guardado):

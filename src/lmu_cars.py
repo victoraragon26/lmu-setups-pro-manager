@@ -6,7 +6,7 @@ MAPEO_COCHES = {
     "Alpine A424": ["alpine", "a424"],
     "Aston Martin Valkyrie": ["valkyrie"],
     "BMW M Hybrid V8": ["hybrid v8", "bmw v8"],
-    "Cadillac V-Series.R": ["cadillac", "v-series", "caddy"],
+    "Cadillac V-Series.R": ["cadillac", "v-series", "v series", "caddy", "cv.r", "cvr", "cv-r", "cv r"],
     "Ferrari 499P": ["499p"],
     "Genesis GMR-001": ["genesis", "gmr"],
     "Isotta Fraschini Tipo 6-C": ["isotta", "tipo 6"],
