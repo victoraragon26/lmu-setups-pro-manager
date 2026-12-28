@@ -24,6 +24,15 @@ from lmu_tracks import obtener_carpeta_circuito
 from lmu_parser import extraer_version_archivo, extraer_creador_fallback
 from lmu_analyzer import LMUSetupAnalyzer
 from lmu_strategy import LMURaceEngineer
+from lmu_calendar import (
+    es_mensaje_calendario,
+    parsear_calendario_semanal,
+    guardar_cache_calendario,
+    cargar_cache_calendario,
+    buscar_boton_clase,
+    buscar_boton_coche,
+    buscar_boton_circuito,
+)
 from ui_widgets import (
     BG_APP,
     BG_SURFACE,
@@ -50,6 +59,7 @@ from ui_widgets import (
 )
 from ui_strategy import StrategyTab
 from ui_comparator import SetupComparatorView
+from ui_calendar import CalendarTab
 
 # --- 1. CONFIGURACIÓN ---
 from credentials import API_ID, API_HASH, BOT_USERNAME
@@ -57,6 +67,7 @@ from credentials import API_ID, API_HASH, BOT_USERNAME
 CARPETA_APP = os.path.join(os.getenv("APPDATA"), "LMU Setups Pro Manager")
 os.makedirs(CARPETA_APP, exist_ok=True)
 CONFIG_FILE = os.path.join(CARPETA_APP, "config.json")
+CALENDAR_CACHE_FILE = os.path.join(CARPETA_APP, "calendar_cache.json")
 APP_VERSION = "0.3.0"
 
 GITHUB_VERSION_URL = "https://raw.githubusercontent.com/victoraragon26/lmu-setups-pro-manager/main/config/version.json"
@@ -105,6 +116,8 @@ class LMUApp(ctk.CTk):
         self._render_gen = 0
         self._search_after_id = None
         self._log_visible = True
+        self._pending_calendar_fetch = False
+        self._auto_nav_target = None
 
         ruta_sesion = os.path.join(CARPETA_APP, "mi_sesion_lmu")
         self.client = TelegramClient(ruta_sesion, API_ID, API_HASH)
@@ -271,6 +284,7 @@ class LMUApp(ctk.CTk):
         self.tabview.pack(pady=(0, 8), padx=16, fill="both", expand=True)
         self.tab_descargas = self.tabview.add("Descargas")
         self.tab_gestor = self.tabview.add("Gestor de Setups")
+        self.tab_calendario = self.tabview.add("Calendario")
         self.tab_estrategia = self.tabview.add("Estrategia y Stints")
 
         # 1. PESTAÑA DESCARGAS
@@ -437,7 +451,16 @@ class LMUApp(ctk.CTk):
         )
         self.frame_lista_setups.pack(fill="both", expand=True, pady=(0, 6), padx=6)
 
-        # 3. PESTAÑA ESTRATEGIA Y STINTS (Módulo externo)
+        # 3. PESTAÑA CALENDARIO SEMANAL (Módulo externo)
+        self.calendar_tab = CalendarTab(
+            self.tab_calendario,
+            on_refresh=self.solicitar_actualizacion_calendario,
+            on_download=self.iniciar_descarga_desde_calendario
+        )
+        self.calendar_tab.pack(fill="both", expand=True)
+        self.calendar_tab.cargar_datos(cargar_cache_calendario(CALENDAR_CACHE_FILE))
+
+        # 4. PESTAÑA ESTRATEGIA Y STINTS (Módulo externo)
         self.strategy_tab = StrategyTab(
             self.tab_estrategia,
             engineer=self.engineer,
@@ -689,6 +712,10 @@ class LMUApp(ctk.CTk):
 
     def restaurar_pantalla_inicio(self):
         self._set_estado_bot("Desconectado", TEXT_MUTED)
+        self._pending_calendar_fetch = False
+        self._auto_nav_target = None
+        if hasattr(self, "calendar_tab"):
+            self.calendar_tab.set_actualizando(False)
         self.btn_iniciar.configure(
             text="Conectar al Bot",
             fg_color=ACCENT_SUCCESS,
@@ -697,6 +724,50 @@ class LMUApp(ctk.CTk):
         )
         self.tabview.set("Descargas")
         self._mostrar_estado_inicial_descargas()
+
+    def solicitar_actualizacion_calendario(self):
+        if not self.ruta_destino:
+            self.log("[ERROR] Selecciona la carpeta LMU primero.")
+            return
+        self._pending_calendar_fetch = True
+        self._auto_nav_target = None
+        self.calendar_tab.set_actualizando(True)
+        if self.bot_is_running:
+            self.log("Solicitando carreras de la semana al bot...")
+            asyncio.run_coroutine_threadsafe(
+                self.client.send_message(BOT_USERNAME, "/menu"), self.loop
+            )
+        else:
+            self.log("Conectando al bot para obtener el calendario semanal...")
+            self.toggle_bot()
+
+    def iniciar_descarga_desde_calendario(self, carrera, clase=None):
+        if not self.ruta_destino:
+            self.log("[ERROR] Selecciona la carpeta LMU primero.")
+            return
+        self._pending_calendar_fetch = False
+        self.calendar_tab.set_actualizando(False)
+        self.ultimo_texto_menu = None
+        self._auto_nav_target = {
+            "clase": clase,
+            "coche": carrera.get("coche"),
+            "circuito": carrera.get("circuito", ""),
+            "carpeta": carrera.get("carpeta_circuito", ""),
+            "paso_clase": False,
+            "paso_coche": False,
+            "paso_circuito": False,
+        }
+        etiqueta = f"{clase or 'Cualquier clase'}"
+        if carrera.get("coche"):
+            etiqueta += f" / {carrera.get('coche')}"
+        self.log(f"Navegando en el bot: {etiqueta} -> {carrera.get('circuito', '')}...")
+        self.tabview.set("Descargas")
+        if self.bot_is_running:
+            asyncio.run_coroutine_threadsafe(
+                self.client.send_message(BOT_USERNAME, "/menu"), self.loop
+            )
+        else:
+            self.toggle_bot()
 
     def cargar_ruta_guardada(self):
         if os.path.exists(CONFIG_FILE):
@@ -782,6 +853,8 @@ class LMUApp(ctk.CTk):
                     return
                 self.meta_db = meta_db
                 self.setups_cache = cache
+                if hasattr(self, "calendar_tab"):
+                    self.calendar_tab.actualizar_setups_cache(cache)
                 if not hasattr(self, "filtros_inicializados"):
                     self.combo_circuitos.set("Todos los circuitos")
                     self.combo_coches.set("Todos los coches")
@@ -1280,6 +1353,35 @@ class LMUApp(ctk.CTk):
             if botones_a_descargar:
                 return
 
+        # Interceptar calendario semanal del bot para actualizar la pestaña Calendario
+        if es_mensaje_calendario(texto_mensaje):
+            datos_cal = parsear_calendario_semanal(texto_mensaje)
+            if datos_cal.get("secciones"):
+                guardar_cache_calendario(CALENDAR_CACHE_FILE, datos_cal)
+                self.calendar_tab.cargar_datos(datos_cal, self.setups_cache)
+                total_carreras = sum(len(s.get("carreras", [])) for s in datos_cal["secciones"])
+                self.log(f"[OK] Calendario semanal actualizado ({total_carreras} carreras).")
+                if self._pending_calendar_fetch:
+                    self._pending_calendar_fetch = False
+                    self.calendar_tab.set_actualizando(False)
+                    self.tabview.set("Calendario")
+
+        # Desde el menú principal, ir a "LMU races this week" o "Get a setup" según la acción pendiente
+        if self._pending_calendar_fetch and botones_telegram:
+            boton_cal = next(
+                (
+                    b for fila in botones_telegram for b in fila
+                    if any(k in b.text.lower() for k in ["races this week", "this week in lmu", "lmu races"])
+                ),
+                None
+            )
+            if boton_cal:
+                async def auto_click_calendario():
+                    await asyncio.sleep(1.2)
+                    await boton_cal.click()
+                asyncio.run_coroutine_threadsafe(auto_click_calendario(), self.loop)
+                return
+
         boton_get_setup = next((b for fila in (botones_telegram or []) for b in fila if "get a setup" in b.text.lower()), None)
         if boton_get_setup:
             async def auto_click_inicio():
@@ -1287,6 +1389,50 @@ class LMUApp(ctk.CTk):
                 await boton_get_setup.click()
             asyncio.run_coroutine_threadsafe(auto_click_inicio(), self.loop)
             return
+
+        # Auto-navegación guiada al pulsar Descargar en una carrera del Calendario
+        target = getattr(self, "_auto_nav_target", None)
+        if target and botones_telegram:
+            if "choose a car class" in texto_limpio and not target.get("paso_clase"):
+                target["paso_clase"] = True
+                clase_obj = target.get("clase")
+                if clase_obj:
+                    btn_clase = buscar_boton_clase(botones_telegram, clase_obj)
+                    if btn_clase:
+                        async def click_clase(btn=btn_clase):
+                            await asyncio.sleep(1.0)
+                            await btn.click()
+                        self.log(f"[Calendario] Seleccionando clase: {clase_obj}")
+                        asyncio.run_coroutine_threadsafe(click_clase(), self.loop)
+                        return
+                    self.log(f"[AVISO] No se encontró la clase '{clase_obj}' en el menú del bot.")
+                    self._auto_nav_target = None
+            elif "choose your car" in texto_limpio and not target.get("paso_coche"):
+                target["paso_coche"] = True
+                coche_obj = target.get("coche")
+                if coche_obj:
+                    btn_coche = buscar_boton_coche(botones_telegram, coche_obj, normalizar_coche_texto)
+                    if btn_coche:
+                        async def click_coche(btn=btn_coche):
+                            await asyncio.sleep(1.0)
+                            await btn.click()
+                        self.log(f"[Calendario] Seleccionando coche: {coche_obj}")
+                        asyncio.run_coroutine_threadsafe(click_coche(), self.loop)
+                        return
+            elif "choose a track" in texto_limpio and not target.get("paso_circuito"):
+                target["paso_circuito"] = True
+                circ_obj = target.get("circuito", "")
+                carp_obj = target.get("carpeta", "")
+                btn_pista = buscar_boton_circuito(botones_telegram, circ_obj, carp_obj)
+                self._auto_nav_target = None
+                if btn_pista:
+                    async def click_pista(btn=btn_pista):
+                        await asyncio.sleep(1.0)
+                        await btn.click()
+                    self.log(f"[Calendario] Seleccionando circuito: {btn_pista.text.strip()}")
+                    asyncio.run_coroutine_threadsafe(click_pista(), self.loop)
+                    return
+                self.log(f"[AVISO] Selecciona manualmente el circuito para '{circ_obj}'.")
 
         for widget in self.frame_bot_pantalla.winfo_children():
             widget.destroy()
@@ -1351,6 +1497,9 @@ class LMUApp(ctk.CTk):
                                 return
                             if is_nav:
                                 self.ultimo_texto_menu = None
+                                self._auto_nav_target = None
+                                self._pending_calendar_fetch = False
+                                self.calendar_tab.set_actualizando(False)
                             await asyncio.sleep(1.5)
                             await btn.click()
                         return lambda: asyncio.run_coroutine_threadsafe(click_seguro(), self.loop)

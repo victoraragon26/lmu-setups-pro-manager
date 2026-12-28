@@ -14,9 +14,13 @@ MAPA_CIRCUITOS = {
     "indy": "Indianapolis Road Course",
     "fuji cl": "Fuji_Cl",
     "fuji": "Fuji",
+    "spa-francorchamps (endurance)": "Spa_Endce",
+    "spa (endurance)": "Spa_Endce",
+    "spa endurance": "Spa_Endce",
     "spa end": "Spa_Endce",
     "spa": "Spa",
     "algarve": "Portimao",
+    "portimao": "Portimao",
     "barcelona": "Circuit De Barcelona",
     "daytona": "Daytonarc",
     "imola": "Imola",
@@ -26,16 +30,23 @@ MAPA_CIRCUITOS = {
     "road atlanta": "Road Atlanta",
     "bahrain": "Bahrain",
     "cota": "Circuit Of The Americas",
+    "circuit of the americas": "Circuit Of The Americas",
     "interlagos": "Interlagos",
     "le mans": "Lemans",
     "lusail": "Qatar",
+    "qatar": "Qatar",
     "paul ricard": "Paulricard",
     "sebring": "Sebring"
 }
 
 def obtener_carpeta_circuito(texto_pista):
     """Detecta de qué circuito es el setup leyendo el mensaje de Telegram."""
-    pista_raw = texto_pista.strip().replace(":", "").replace("_", " ").lower()
+    import unicodedata
+    pista_sin_acentos = "".join(
+        c for c in unicodedata.normalize("NFKD", texto_pista)
+        if not unicodedata.combining(c)
+    )
+    pista_raw = pista_sin_acentos.strip().replace(":", "").replace("_", " ").lower()
     for clave_bot, carpeta_juego in MAPA_CIRCUITOS.items():
         if clave_bot in pista_raw:
             return carpeta_juego
